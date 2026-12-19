@@ -2,13 +2,16 @@
 /**
  * Pluggable settlement adapters (Mock, x402, L402) and registry.
  *
- * @package AgentToll_WP
+ * @package AgentToll
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Settlement Adapter.
+ */
 interface AgentToll_Settlement_Adapter {
 
 	/** Machine identifier stored in settings, e.g. "mock", "x402", "l402". */
@@ -23,6 +26,9 @@ interface AgentToll_Settlement_Adapter {
 	/**
 	 * Adapter-specific fields included under `payment.body` / `payment` in 402 challenges.
 	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param string $currency Currency.
 	 * @return array<string,mixed>
 	 */
 	public function challenge_data( string $resource, string $price, string $currency ): array;
@@ -30,6 +36,10 @@ interface AgentToll_Settlement_Adapter {
 	/**
 	 * Validate payment proof on POST /verify or direct resource request.
 	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param string          $resource Resource.
+	 * @param string          $price Price.
+	 * @param string          $currency Currency.
 	 * @return bool|WP_Error True if settled, false or WP_Error on failure.
 	 */
 	public function verify( WP_REST_Request $request, string $resource, string $price, string $currency );
@@ -44,6 +54,10 @@ interface AgentToll_Spec_Headers_Adapter {
 	/**
 	 * Spec-compliant HTTP headers to emit on a 402 challenge.
 	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param string $currency Currency.
+	 * @param string $request_url Request url.
 	 * @return array<string,string>
 	 */
 	public function challenge_headers( string $resource, string $price, string $currency, string $request_url ): array;
@@ -61,18 +75,34 @@ interface AgentToll_Spec_Headers_Adapter {
  */
 final class AgentToll_Mock_Adapter implements AgentToll_Settlement_Adapter {
 
+	/**
+	 * Id.
+	 */
 	public function id(): string {
 		return 'mock';
 	}
 
+	/**
+	 * Protocol.
+	 */
 	public function protocol(): string {
 		return 'x402-mock';
 	}
 
+	/**
+	 * Label.
+	 */
 	public function label(): string {
 		return __( 'Mock (dev / protocol testing only)', 'agenttoll' );
 	}
 
+	/**
+	 * Challenge data.
+	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param string $currency Currency.
+	 */
 	public function challenge_data( string $resource, string $price, string $currency ): array {
 		return array(
 			'body' => array(
@@ -82,37 +112,65 @@ final class AgentToll_Mock_Adapter implements AgentToll_Settlement_Adapter {
 		);
 	}
 
+	/**
+	 * Verify.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param string          $resource Resource.
+	 * @param string          $price Price.
+	 * @param string          $currency Currency.
+	 */
 	public function verify( WP_REST_Request $request, string $resource, string $price, string $currency ) {
 		return true;
 	}
 }
 
 /**
- * x402 adapter: verifies EVM/USDC payment payloads via a configured facilitator URL
+ * X402 adapter: verifies EVM/USDC payment payloads via a configured facilitator URL
  * or custom `agenttoll_x402_verify_proof` filter.
  */
 final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, AgentToll_Spec_Headers_Adapter {
 
-	/** @var array<string,mixed>|null */
+	/**
+	 * $receipt.
+	 *
+	 * @var array<string,mixed>|null
+	 */
 	private ?array $receipt = null;
 
+	/**
+	 * Id.
+	 */
 	public function id(): string {
 		return 'x402';
 	}
 
+	/**
+	 * Protocol.
+	 */
 	public function protocol(): string {
 		return 'x402';
 	}
 
+	/**
+	 * Label.
+	 */
 	public function label(): string {
 		return __( 'x402 (USDC / EVM Facilitator)', 'agenttoll' );
 	}
 
+	/**
+	 * Last receipt.
+	 */
 	public function last_receipt(): ?array {
 		return $this->receipt;
 	}
 
 	/**
+	 * Build requirements.
+	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
 	 * @return array<string,mixed>
 	 */
 	public function build_requirements( string $resource, string $price ): array {
@@ -133,6 +191,14 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 		);
 	}
 
+	/**
+	 * Challenge headers.
+	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param string $currency Currency.
+	 * @param string $request_url Request url.
+	 */
 	public function challenge_headers( string $resource, string $price, string $currency, string $request_url ): array {
 		$req = $this->build_requirements( $resource, $price );
 		if ( '' === $req['payTo'] ) {
@@ -149,10 +215,18 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 			'accepts'     => array( $req ),
 		);
 		return array(
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Required by x402 v2 PAYMENT-REQUIRED header format.
 			'PAYMENT-REQUIRED' => base64_encode( (string) wp_json_encode( $payload, JSON_UNESCAPED_SLASHES ) ),
 		);
 	}
 
+	/**
+	 * Challenge data.
+	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param string $currency Currency.
+	 */
 	public function challenge_data( string $resource, string $price, string $currency ): array {
 		$s = AgentToll_Settings::get();
 		return array(
@@ -168,13 +242,28 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 		);
 	}
 
-	/** @var array<string,mixed>|null */
+	/**
+	 * $last payload.
+	 *
+	 * @var array<string,mixed>|null
+	 */
 	private ?array $last_payload = null;
 
+	/**
+	 * Last payload.
+	 */
 	public function last_payload(): ?array {
 		return $this->last_payload;
 	}
 
+	/**
+	 * Verify.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param string          $resource Resource.
+	 * @param string          $price Price.
+	 * @param string          $currency Currency.
+	 */
 	public function verify( WP_REST_Request $request, string $resource, string $price, string $currency ) {
 		$this->receipt      = null;
 		$this->last_payload = null;
@@ -222,14 +311,15 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 			return new WP_Error( 'agenttoll_x402_bad_facilitator', 'x402 facilitator URL must use HTTPS.', array( 'status' => 500 ) );
 		}
 
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Required to decode x402 v2 PAYMENT-SIGNATURE header.
 		$decoded         = base64_decode( $proof, true );
 		$payment_payload = ( false !== $decoded ) ? json_decode( $decoded, true ) : json_decode( $proof, true );
 		if ( ! is_array( $payment_payload ) ) {
 			$payment_payload = $proof;
 		}
 
-		$base    = rtrim( $facilitator, '/' );
-		$payload = array(
+		$base               = rtrim( $facilitator, '/' );
+		$payload            = array(
 			'x402Version'         => 2,
 			'paymentPayload'      => $payment_payload,
 			'paymentRequirements' => $this->build_requirements( $resource, $price ),
@@ -249,11 +339,10 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	}
 
 	/**
-	 * Call /settle; on timeout or unknown status (WP_Error / 5xx) or Circle `settlement_pending`,
-	 * retry once (unless explicitly pending with paymentId). If still pending/unknown, return a
-	 * pending WP_Error so caller marks ledger row `pending` and never serves content.
+	 * Call /settle; on timeout or unknown status (WP_Error / 5xx) or Circle `settlement_pending`,.
 	 *
-	 * @param array<string,mixed> $payload
+	 * @param string              $settle_url Settle url.
+	 * @param array<string,mixed> $payload Payload.
 	 * @return bool|WP_Error
 	 */
 	public function settle_with_retry( string $settle_url, array $payload ) {
@@ -278,10 +367,10 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 					'agenttoll_settle_pending',
 					'Settlement is pending on-chain confirmation.',
 					array(
-						'status'       => 502,
-						'pending'      => true,
-						'payment_id'   => (string) ( $settle_res['paymentId'] ?? $settle_res['id'] ?? '' ),
-						'retry_after'  => (int) ( $settle_res['retryAfterMs'] ?? 2000 ),
+						'status'      => 502,
+						'pending'     => true,
+						'payment_id'  => (string) ( $settle_res['paymentId'] ?? $settle_res['id'] ?? '' ),
+						'retry_after' => (int) ( $settle_res['retryAfterMs'] ?? 2000 ),
 					)
 				);
 			}
@@ -303,6 +392,9 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	/**
 	 * Probe GET {facilitator}/supported and confirm the selected network, exact scheme, and v2.
 	 *
+	 * @param string $facilitator_url Facilitator url.
+	 * @param string $network Network.
+	 * @param string $auth_mode Auth mode.
 	 * @return array{ok:bool,reachable:bool,supports_network:bool,message:string}
 	 */
 	public function check_supported( string $facilitator_url, string $network, string $auth_mode = 'none' ): array {
@@ -361,7 +453,7 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 				is_array( $kind )
 				&& 2 === (int) ( $kind['x402Version'] ?? 0 )
 				&& 'exact' === (string) ( $kind['scheme'] ?? '' )
-				&& $network === (string) ( $kind['network'] ?? '' )
+				&& (string) ( $kind['network'] ?? '' ) === $network
 			) {
 				return array(
 					'ok'               => true,
@@ -383,6 +475,7 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	/**
 	 * Query Circle status endpoint (GET /status/{paymentId}) for pending reconciliation.
 	 *
+	 * @param string $status_url Status url.
 	 * @return array<string,mixed>|WP_Error
 	 */
 	public function get_facilitator_status( string $status_url ) {
@@ -415,7 +508,10 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	/**
 	 * Build per-request headers for x402.org, PayAI, Circle (API key), or Coinbase CDP (JWT).
 	 *
-	 * @param array<string,mixed> $payload
+	 * @param string              $method Method.
+	 * @param string              $endpoint Endpoint.
+	 * @param string              $auth_mode Auth mode.
+	 * @param array<string,mixed> $payload Payload.
 	 * @return array<string,string>|WP_Error
 	 */
 	public function build_facilitator_headers( string $method, string $endpoint, string $auth_mode, array $payload ) {
@@ -445,8 +541,9 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 
 	/**
 	 * Sign a short-lived (120s) Coinbase CDP JWT scoped to method/host/path.
-	 * Supports Ed25519 (sodium) and ES256 EC PEM keys (openssl).
 	 *
+	 * @param string $method Method.
+	 * @param string $endpoint Endpoint.
 	 * @return string|WP_Error
 	 */
 	public function sign_cdp_jwt( string $method, string $endpoint ) {
@@ -479,26 +576,37 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 			if ( ! function_exists( 'sodium_crypto_sign_detached' ) ) {
 				return new WP_Error( 'agenttoll_cdp_crypto_missing', 'PHP sodium extension is required for Ed25519 CDP JWTs.', array( 'status' => 500 ) );
 			}
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decodes Ed25519 CDP API key secret.
 			$raw_key = base64_decode( $key_secret, true );
 			if ( false === $raw_key || 64 !== strlen( $raw_key ) ) {
 				return new WP_Error( 'agenttoll_cdp_bad_key', 'Invalid Ed25519 CDP key secret.', array( 'status' => 500 ) );
 			}
-			$header  = array( 'alg' => 'EdDSA', 'kid' => $key_id, 'typ' => 'JWT', 'nonce' => $nonce );
+			$header  = array(
+				'alg'   => 'EdDSA',
+				'kid'   => $key_id,
+				'typ'   => 'JWT',
+				'nonce' => $nonce,
+			);
 			$signing = AgentToll_Payment_Verifier::b64url_encode( (string) wp_json_encode( $header ) )
 				. '.' . AgentToll_Payment_Verifier::b64url_encode( (string) wp_json_encode( $claims ) );
-			$sig = sodium_crypto_sign_detached( $signing, $raw_key );
+			$sig     = sodium_crypto_sign_detached( $signing, $raw_key );
 			return $signing . '.' . AgentToll_Payment_Verifier::b64url_encode( $sig );
 		}
 
 		if ( ! function_exists( 'openssl_sign' ) ) {
 			return new WP_Error( 'agenttoll_cdp_crypto_missing', 'PHP openssl extension is required for ES256 CDP JWTs.', array( 'status' => 500 ) );
 		}
-		$pem     = str_replace( '\n', "\n", $key_secret );
-		$pkey    = openssl_pkey_get_private( $pem );
+		$pem  = str_replace( '\n', "\n", $key_secret );
+		$pkey = openssl_pkey_get_private( $pem );
 		if ( false === $pkey ) {
 			return new WP_Error( 'agenttoll_cdp_bad_key', 'Invalid EC PEM CDP key secret.', array( 'status' => 500 ) );
 		}
-		$header  = array( 'alg' => 'ES256', 'kid' => $key_id, 'typ' => 'JWT', 'nonce' => $nonce );
+		$header  = array(
+			'alg'   => 'ES256',
+			'kid'   => $key_id,
+			'typ'   => 'JWT',
+			'nonce' => $nonce,
+		);
 		$signing = AgentToll_Payment_Verifier::b64url_encode( (string) wp_json_encode( $header ) )
 			. '.' . AgentToll_Payment_Verifier::b64url_encode( (string) wp_json_encode( $claims ) );
 		$der_sig = '';
@@ -509,6 +617,12 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 		return $signing . '.' . AgentToll_Payment_Verifier::b64url_encode( $raw_sig );
 	}
 
+	/**
+	 * Der to raw ecdsa.
+	 *
+	 * @param string $der Der.
+	 * @param int    $part_len Part len.
+	 */
 	private static function der_to_raw_ecdsa( string $der, int $part_len ): string {
 		$offset = 2;
 		if ( ord( $der[1] ) & 0x80 ) {
@@ -525,7 +639,10 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	}
 
 	/**
-	 * @param array<string,mixed> $payload
+	 * Post facilitator.
+	 *
+	 * @param string              $endpoint Endpoint.
+	 * @param array<string,mixed> $payload Payload.
 	 * @return array<string,mixed>|WP_Error
 	 */
 	private function post_facilitator( string $endpoint, array $payload ) {
@@ -568,22 +685,42 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
  */
 final class AgentToll_L402_Adapter implements AgentToll_Settlement_Adapter, AgentToll_Spec_Headers_Adapter {
 
+	/**
+	 * Id.
+	 */
 	public function id(): string {
 		return 'l402';
 	}
 
+	/**
+	 * Protocol.
+	 */
 	public function protocol(): string {
 		return 'l402';
 	}
 
+	/**
+	 * Label.
+	 */
 	public function label(): string {
 		return __( 'L402 (Lightning Network â€” Experimental)', 'agenttoll' );
 	}
 
+	/**
+	 * Last receipt.
+	 */
 	public function last_receipt(): ?array {
 		return null;
 	}
 
+	/**
+	 * Challenge headers.
+	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param string $currency Currency.
+	 * @param string $request_url Request url.
+	 */
 	public function challenge_headers( string $resource, string $price, string $currency, string $request_url ): array {
 		if ( ! AgentToll_Settings::is_experimental_allowed() ) {
 			return array();
@@ -601,6 +738,13 @@ final class AgentToll_L402_Adapter implements AgentToll_Settlement_Adapter, Agen
 		);
 	}
 
+	/**
+	 * Challenge data.
+	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param string $currency Currency.
+	 */
 	public function challenge_data( string $resource, string $price, string $currency ): array {
 		if ( ! AgentToll_Settings::is_experimental_allowed() ) {
 			return array();
@@ -623,6 +767,14 @@ final class AgentToll_L402_Adapter implements AgentToll_Settlement_Adapter, Agen
 		);
 	}
 
+	/**
+	 * Verify.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 * @param string          $resource Resource.
+	 * @param string          $price Price.
+	 * @param string          $currency Currency.
+	 */
 	public function verify( WP_REST_Request $request, string $resource, string $price, string $currency ) {
 		$proof = trim( (string) $request->get_param( 'payment_proof' ) );
 		if ( '' === $proof ) {
@@ -682,9 +834,16 @@ final class AgentToll_L402_Adapter implements AgentToll_Settlement_Adapter, Agen
 		return true;
 	}
 
+	/**
+	 * Issue macaroon.
+	 *
+	 * @param string $payment_hash Payment hash.
+	 * @param string $resource Resource.
+	 * @param int    $ttl Ttl.
+	 */
 	public function issue_macaroon( string $payment_hash, string $resource, int $ttl = 600 ): string {
-		$key    = AgentToll_Settings::secret_key();
-		$claims = array(
+		$key     = AgentToll_Settings::secret_key();
+		$claims  = array(
 			'v'   => 1,
 			'ph'  => strtolower( $payment_hash ),
 			'res' => $resource,
@@ -696,6 +855,10 @@ final class AgentToll_L402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	}
 
 	/**
+	 * Verify macaroon.
+	 *
+	 * @param string $macaroon Macaroon.
+	 * @param string $resource Resource.
 	 * @return array<string,mixed>|WP_Error
 	 */
 	private function verify_macaroon( string $macaroon, string $resource ) {
@@ -723,6 +886,10 @@ final class AgentToll_L402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	}
 
 	/**
+	 * Create invoice.
+	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
 	 * @return array{payment_hash:string,payment_request:string}|null
 	 */
 	private function create_invoice( string $resource, string $price ): ?array {
@@ -743,10 +910,17 @@ final class AgentToll_L402_Adapter implements AgentToll_Settlement_Adapter, Agen
 		$headers  = array( 'Content-Type' => 'application/json' );
 		if ( 'lnd' === $provider ) {
 			$headers['Grpc-Metadata-macaroon'] = $api_key;
-			$body                              = array( 'value' => (string) $sats, 'memo' => 'AgentToll ' . $resource );
+			$body                              = array(
+				'value' => (string) $sats,
+				'memo'  => 'AgentToll ' . $resource,
+			);
 		} else {
 			$headers['X-Api-Key'] = $api_key;
-			$body                 = array( 'out' => false, 'amount' => $sats, 'memo' => 'AgentToll ' . $resource );
+			$body                 = array(
+				'out'    => false,
+				'amount' => $sats,
+				'memo'   => 'AgentToll ' . $resource,
+			);
 		}
 
 		$sender = function_exists( 'wp_safe_remote_post' ) ? 'wp_safe_remote_post' : 'wp_remote_post';
@@ -784,6 +958,8 @@ final class AgentToll_L402_Adapter implements AgentToll_Settlement_Adapter, Agen
 final class AgentToll_Settlement_Registry {
 
 	/**
+	 * Get all.
+	 *
 	 * @return array<string,AgentToll_Settlement_Adapter>
 	 */
 	public static function get_all(): array {
@@ -803,6 +979,9 @@ final class AgentToll_Settlement_Registry {
 		return is_array( $filtered ) ? $filtered : $adapters;
 	}
 
+	/**
+	 * Active.
+	 */
 	public static function active(): ?AgentToll_Settlement_Adapter {
 		$all = self::get_all();
 		$id  = (string) ( AgentToll_Settings::get()['adapter'] ?? 'x402' );

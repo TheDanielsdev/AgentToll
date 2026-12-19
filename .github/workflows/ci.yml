@@ -12,7 +12,7 @@ jobs:
       matrix:
         php: ['8.1', '8.2', '8.3']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -24,7 +24,7 @@ jobs:
   wp-standards:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
@@ -34,22 +34,27 @@ jobs:
           composer global config allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
           composer global require --dev wp-coding-standards/wpcs phpstan/phpstan szepeviktor/phpstan-wordpress
       - name: Run PHPCS (WordPress Coding Standards)
-        run: ~/.composer/vendor/bin/phpcs --standard=WordPress --ignore=tests/,website/,vendor/ .
+        run: ~/.composer/vendor/bin/phpcs --standard=phpcs.xml.dist .
       - name: Run PHPStan
-        run: ~/.composer/vendor/bin/phpstan analyse --level=5 includes/ agenttoll-wp.php uninstall.php
+        run: |
+          printf "includes:\n  - %s/.composer/vendor/szepeviktor/phpstan-wordpress/extension.neon\n  - %s/phpstan.neon.dist\n" "$HOME" "$PWD" > /tmp/phpstan-ci.neon
+          ~/.composer/vendor/bin/phpstan analyse --no-progress -c /tmp/phpstan-ci.neon
 
   plugin-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - name: Stage plugin build
+        run: bash scripts/build-release.sh --stage-only
       - uses: WordPress/plugin-check-action@v1
         with:
-          plugin-directory: .
+          build-dir: build/agenttoll
+          slug: agenttoll
 
   python-sdk:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -59,7 +64,7 @@ jobs:
   website:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -70,7 +75,7 @@ jobs:
   gitleaks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2

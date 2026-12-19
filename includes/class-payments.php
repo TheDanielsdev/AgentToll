@@ -3,13 +3,16 @@
  * Dedicated, uncapped payments ledger with atomic reserve-before-settle,
  * idempotent same-resource re-delivery, and pending reconciliation.
  *
- * @package AgentToll_WP
+ * @package AgentToll
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Payments.
+ */
 final class AgentToll_Payments {
 
 	public const STATUS_RESERVED = 'reserved';
@@ -19,11 +22,17 @@ final class AgentToll_Payments {
 
 	public const RESERVE_TTL_SECONDS = 60;
 
+	/**
+	 * Table.
+	 */
 	public static function table(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'agenttoll_payments';
 	}
 
+	/**
+	 * Install.
+	 */
 	public static function install(): void {
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -52,18 +61,29 @@ final class AgentToll_Payments {
 		);
 	}
 
+	/**
+	 * Find by proof hash.
+	 *
+	 * @param string $proof_hash Proof hash.
+	 */
 	public function find_by_proof_hash( string $proof_hash ): ?object {
 		global $wpdb;
 		$table = self::table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal table.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom payments ledger table; uncached by design.
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE proof_hash = %s LIMIT 1", $proof_hash ) );
 		return is_object( $row ) ? $row : null;
 	}
 
 	/**
-	 * Atomically reserve a proof_hash before calling the external facilitator,
-	 * or return an idempotent hit if already settled for the SAME resource within TTL.
+	 * Atomically reserve a proof_hash before calling the external facilitator,.
 	 *
+	 * @param string $adapter Adapter.
+	 * @param string $proof_hash Proof hash.
+	 * @param int    $amount_atomic Amount atomic.
+	 * @param string $asset Asset.
+	 * @param string $network Network.
+	 * @param string $resource Resource.
+	 * @param int    $idempotent_ttl Idempotent ttl.
 	 * @return array{action:'reserved',id:int}|array{action:'idempotent',row:object}|array{action:'conflict',reason:string}
 	 */
 	public function acquire(
@@ -145,6 +165,14 @@ final class AgentToll_Payments {
 	}
 
 	/**
+	 * Reserve.
+	 *
+	 * @param string $adapter Adapter.
+	 * @param string $proof_hash Proof hash.
+	 * @param int    $amount_atomic Amount atomic.
+	 * @param string $asset Asset.
+	 * @param string $network Network.
+	 * @param string $resource Resource.
 	 * @return int|false Inserted ledger ID, or false if proof_hash already exists.
 	 */
 	public function reserve(
@@ -160,22 +188,24 @@ final class AgentToll_Payments {
 		$now        = gmdate( 'Y-m-d H:i:s' );
 		$expires_at = gmdate( 'Y-m-d H:i:s', time() + self::RESERVE_TTL_SECONDS );
 
-		$sql = $wpdb->prepare(
-			"INSERT INTO {$table} (created_at, expires_at, adapter, proof_hash, tx_hash, amount_atomic, asset, network, resource, receipt_json, status)
-			 VALUES (%s, %s, %s, %s, '', %d, %s, %s, %s, '', %s)",
-			$now,
-			$expires_at,
-			substr( $adapter, 0, 32 ),
-			$proof_hash,
-			max( 0, $amount_atomic ),
-			substr( $asset, 0, 128 ),
-			substr( $network, 0, 64 ),
-			substr( $resource, 0, 128 ),
-			self::STATUS_RESERVED
-		);
-
 		$prev = $wpdb->suppress_errors( true );
-		$ok   = $wpdb->query( $sql );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Atomic INSERT reservation on custom ledger table.
+		$ok = $wpdb->query(
+			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom ledger table name is internal.
+				"INSERT INTO {$table} (created_at, expires_at, adapter, proof_hash, tx_hash, amount_atomic, asset, network, resource, receipt_json, status)
+				 VALUES (%s, %s, %s, %s, '', %d, %s, %s, %s, '', %s)",
+				$now,
+				$expires_at,
+				substr( $adapter, 0, 32 ),
+				$proof_hash,
+				max( 0, $amount_atomic ),
+				substr( $asset, 0, 128 ),
+				substr( $network, 0, 64 ),
+				substr( $resource, 0, 128 ),
+				self::STATUS_RESERVED
+			)
+		);
 		$wpdb->suppress_errors( $prev );
 
 		if ( false === $ok || 0 === $ok ) {
@@ -184,8 +214,16 @@ final class AgentToll_Payments {
 		return (int) $wpdb->insert_id;
 	}
 
+	/**
+	 * Mark settled.
+	 *
+	 * @param int    $id Id.
+	 * @param string $tx_hash Tx hash.
+	 * @param string $receipt_json Receipt json.
+	 */
 	public function mark_settled( int $id, string $tx_hash = '', string $receipt_json = '' ): void {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom payments ledger table update.
 		$wpdb->update(
 			self::table(),
 			array(
@@ -200,8 +238,14 @@ final class AgentToll_Payments {
 		);
 	}
 
+	/**
+	 * Mark pending.
+	 *
+	 * @param int $id Id.
+	 */
 	public function mark_pending( int $id ): void {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom payments ledger table update.
 		$wpdb->update(
 			self::table(),
 			array(
@@ -214,8 +258,14 @@ final class AgentToll_Payments {
 		);
 	}
 
+	/**
+	 * Mark failed.
+	 *
+	 * @param int $id Id.
+	 */
 	public function mark_failed( int $id ): void {
 		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom payments ledger table update.
 		$wpdb->update(
 			self::table(),
 			array(
@@ -228,51 +278,68 @@ final class AgentToll_Payments {
 		);
 	}
 
+	/**
+	 * Delete non settled.
+	 *
+	 * @param int $id Id.
+	 */
 	private function delete_non_settled( int $id ): void {
 		global $wpdb;
 		$table = self::table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal table.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom payments ledger table cleanup.
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id = %d AND status IN ('reserved', 'failed')", $id ) );
 	}
 
 	/**
+	 * Pending rows.
+	 *
+	 * @param int $limit Limit.
 	 * @return object[]
 	 */
 	public function pending_rows( int $limit = 20 ): array {
 		global $wpdb;
 		$table = self::table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal table.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom payments ledger table; uncached by design.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE status = %s ORDER BY id ASC LIMIT %d", self::STATUS_PENDING, max( 1, $limit ) ) );
 		return is_array( $rows ) ? $rows : array();
 	}
 
 	/**
+	 * Recent.
+	 *
+	 * @param int $limit Limit.
 	 * @return object[]
 	 */
 	public function recent( int $limit = 100 ): array {
 		global $wpdb;
 		$table = self::table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal table.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom payments ledger table; uncached by design.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} ORDER BY id DESC LIMIT %d", max( 1, $limit ) ) );
 		return is_array( $rows ) ? $rows : array();
 	}
 
 	/**
+	 * All for export.
+	 *
 	 * @return object[]
 	 */
 	public function all_for_export(): array {
 		global $wpdb;
 		$table = self::table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal table.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom payments ledger table CSV export.
 		$rows = $wpdb->get_results( "SELECT * FROM {$table} ORDER BY id DESC" );
 		return is_array( $rows ) ? $rows : array();
 	}
 
-	/** @return array{settled:int,pending:int,reserved:int,failed:int} */
+	/**
+	 * Counts.
+	 *
+	 * @return array{settled:int,pending:int,reserved:int,failed:int}
+	 */
 	public function counts(): array {
 		global $wpdb;
 		$table = self::table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- internal table.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom payments ledger table status counts.
 		$rows   = $wpdb->get_results( "SELECT status, COUNT(*) AS n FROM {$table} GROUP BY status" );
 		$counts = array(
 			'settled'  => 0,

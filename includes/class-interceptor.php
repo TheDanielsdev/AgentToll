@@ -10,32 +10,55 @@
  *   - REST: GET /wp-json/wp/v2/posts and /wp-json/wp/v2/posts/{id} via `rest_pre_dispatch`
  *   - A virtual /llms.txt describing the policy (served only when no real file/page exists)
  *
- * @package AgentToll_WP
+ * @package AgentToll
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Interceptor.
+ */
 final class AgentToll_Interceptor {
 
+	/**
+	 * Payment verifier instance.
+	 *
+	 * @var AgentToll_Payment_Verifier
+	 */
 	private AgentToll_Payment_Verifier $verifier;
+	/**
+	 * Logger instance.
+	 *
+	 * @var AgentToll_Logger
+	 */
 	private AgentToll_Logger $logger;
 
+	/**
+	 * Construct.
+	 *
+	 * @param AgentToll_Payment_Verifier $verifier Verifier.
+	 * @param AgentToll_Logger           $logger Logger.
+	 */
 	public function __construct( AgentToll_Payment_Verifier $verifier, AgentToll_Logger $logger ) {
 		$this->verifier = $verifier;
 		$this->logger   = $logger;
 	}
 
+	/**
+	 * Register.
+	 */
 	public function register(): void {
 		add_action( 'template_redirect', array( $this, 'handle_frontend' ), 1 );
 		add_filter( 'rest_pre_dispatch', array( $this, 'handle_rest' ), 1, 3 );
 	}
 
-	/* ------------------------------------------------------------------ *
-	 * Front-end
-	 * ------------------------------------------------------------------ */
+	// Front-end.
 
+	/**
+	 * Handle frontend.
+	 */
 	public function handle_frontend(): void {
 		try {
 			$this->run_frontend();
@@ -45,6 +68,9 @@ final class AgentToll_Interceptor {
 		}
 	}
 
+	/**
+	 * Run frontend.
+	 */
 	private function run_frontend(): void {
 		$t0       = microtime( true );
 		$settings = AgentToll_Settings::get();
@@ -83,7 +109,7 @@ final class AgentToll_Interceptor {
 		$check = $this->authorize( $resource, $price );
 
 		if ( $check['ok'] ) {
-			$status  = ! empty( $check['tx_hash'] ) || 'settled' === $check['reason']
+			$status = ! empty( $check['tx_hash'] ) || 'settled' === $check['reason']
 				? AgentToll_Logger::STATUS_SETTLED
 				: AgentToll_Logger::STATUS_PAID;
 			$this->mark_paid_response( $t0, $check['payment_response'] ?? '' );
@@ -98,13 +124,13 @@ final class AgentToll_Interceptor {
 		$this->send_402_and_exit( $resource, $price, $check['reason'], $t0 );
 	}
 
-	/* ------------------------------------------------------------------ *
-	 * REST API
-	 * ------------------------------------------------------------------ */
+	// REST API.
 
 	/**
-	 * @param mixed           $result  Short-circuit value (null to continue).
-	 * @param WP_REST_Server  $server  Server.
+	 * Handle rest.
+	 *
+	 * @param mixed           $result Short-circuit value (null to continue).
+	 * @param WP_REST_Server  $server Server.
 	 * @param WP_REST_Request $request Request.
 	 * @return mixed
 	 */
@@ -195,13 +221,12 @@ final class AgentToll_Interceptor {
 		return $response;
 	}
 
-	/* ------------------------------------------------------------------ *
-	 * Detection + authorization
-	 * ------------------------------------------------------------------ */
+	// Detection + authorization.
 
 	/**
 	 * Determine whether the incoming request should be challenged for payment.
 	 *
+	 * @param string              $ua Ua.
 	 * @param array<string,mixed> $settings Plugin settings.
 	 */
 	private function should_challenge_ua( string $ua, array $settings ): bool {
@@ -221,6 +246,9 @@ final class AgentToll_Interceptor {
 	}
 
 	/**
+	 * Is whitelisted ua.
+	 *
+	 * @param string              $ua Ua.
 	 * @param array<string,mixed> $settings Plugin settings.
 	 */
 	private function is_whitelisted_ua( string $ua, array $settings ): bool {
@@ -235,6 +263,7 @@ final class AgentToll_Interceptor {
 	/**
 	 * Whitelist wins over blocklist. Case-insensitive substring match.
 	 *
+	 * @param string              $ua Ua.
 	 * @param array<string,mixed> $settings Plugin settings.
 	 */
 	private function is_ai_crawler( string $ua, array $settings ): bool {
@@ -251,6 +280,8 @@ final class AgentToll_Interceptor {
 
 	/**
 	 * Forward-confirmed reverse DNS check for claimed Googlebot / Bingbot UAs.
+	 *
+	 * @param string $ua Ua.
 	 */
 	private function is_spoofed_search_bot( string $ua ): bool {
 		$bot_domains = array(
@@ -269,7 +300,7 @@ final class AgentToll_Interceptor {
 			return false;
 		}
 
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( (string) $_SERVER['REMOTE_ADDR'] ) : '';
+		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) ) ) : '';
 		if ( '' === $ip || false === filter_var( $ip, FILTER_VALIDATE_IP ) ) {
 			return true;
 		}
@@ -345,6 +376,7 @@ final class AgentToll_Interceptor {
 	 */
 	private function is_system_or_authenticated_request(): bool {
 		$bypass = false;
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? strtoupper( sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_METHOD'] ) ) ) : 'GET';
 		if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			$bypass = true;
 		} elseif ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() ) {
@@ -353,13 +385,19 @@ final class AgentToll_Interceptor {
 			$bypass = true;
 		} elseif ( function_exists( 'is_user_logged_in' ) && is_user_logged_in() ) {
 			$bypass = true;
-		} elseif ( 'OPTIONS' === strtoupper( (string) ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) ) ) {
+		} elseif ( 'OPTIONS' === $method ) {
 			$bypass = true;
 		}
 		return (bool) apply_filters( 'agenttoll_is_system_request', $bypass );
 	}
 
-	/** @return array{ok:bool,reason:string,tx_hash?:string,payment_response?:string} */
+	/**
+	 * Authorize.
+	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @return array{ok:bool,reason:string,tx_hash?:string,payment_response?:string}
+	 */
 	private function authorize( string $resource, string $price ): array {
 		$token = $this->bearer_token();
 		if ( '' !== $token ) {
@@ -378,18 +416,25 @@ final class AgentToll_Interceptor {
 	}
 
 	/**
+	 * Direct payment header.
+	 *
 	 * @return array{header:string,value:string}|null
 	 */
 	private function direct_payment_header(): ?array {
-		$sig = $_SERVER['HTTP_PAYMENT_SIGNATURE'] ?? $_SERVER['HTTP_X_PAYMENT'] ?? '';
-		if ( is_string( $sig ) && '' !== trim( $sig ) ) {
+		$has_sig = isset( $_SERVER['HTTP_PAYMENT_SIGNATURE'] );
+		$raw_sig = $has_sig
+			? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_PAYMENT_SIGNATURE'] ) )
+			: ( isset( $_SERVER['HTTP_X_PAYMENT'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_X_PAYMENT'] ) ) : '' );
+		if ( '' !== trim( $raw_sig ) ) {
 			return array(
-				'header' => isset( $_SERVER['HTTP_PAYMENT_SIGNATURE'] ) ? 'PAYMENT-SIGNATURE' : 'X-PAYMENT',
-				'value'  => trim( $sig ),
+				'header' => $has_sig ? 'PAYMENT-SIGNATURE' : 'X-PAYMENT',
+				'value'  => trim( $raw_sig ),
 			);
 		}
-		$auth = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
-		if ( is_string( $auth ) && 0 === stripos( trim( $auth ), 'L402 ' ) ) {
+		$auth = isset( $_SERVER['HTTP_AUTHORIZATION'] )
+			? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_AUTHORIZATION'] ) )
+			: ( isset( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ) : '' );
+		if ( 0 === stripos( trim( $auth ), 'L402 ' ) ) {
 			return array(
 				'header' => 'Authorization',
 				'value'  => trim( $auth ),
@@ -398,8 +443,13 @@ final class AgentToll_Interceptor {
 		return null;
 	}
 
+	/**
+	 * Bearer token.
+	 */
 	private function bearer_token(): string {
-		$header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+		$header = isset( $_SERVER['HTTP_AUTHORIZATION'] )
+			? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_AUTHORIZATION'] ) )
+			: ( isset( $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ) ) : '' );
 
 		if ( '' === $header && function_exists( 'getallheaders' ) ) {
 			foreach ( (array) getallheaders() as $name => $value ) {
@@ -416,18 +466,22 @@ final class AgentToll_Interceptor {
 		return '';
 	}
 
+	/**
+	 * User agent.
+	 */
 	private function user_agent(): string {
-		$ua = $_SERVER['HTTP_USER_AGENT'] ?? '';
-		return is_string( $ua ) ? substr( sanitize_text_field( wp_unslash( $ua ) ), 0, 255 ) : '';
+		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_USER_AGENT'] ) ) : '';
+		return substr( $ua, 0, 255 );
 	}
 
-	/* ------------------------------------------------------------------ *
-	 * Response building
-	 * ------------------------------------------------------------------ */
+	// Response building.
 
 	/**
 	 * Machine-readable payment challenge headers.
 	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param float  $t0 T0.
 	 * @return array<string,string>
 	 */
 	private function challenge_headers( string $resource, string $price, float $t0 ): array {
@@ -446,7 +500,8 @@ final class AgentToll_Interceptor {
 		);
 
 		if ( $adapter instanceof AgentToll_Spec_Headers_Adapter ) {
-			$req_url = home_url( (string) ( $_SERVER['REQUEST_URI'] ?? '/' ) );
+			$raw_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) : '/';
+			$req_url = home_url( $raw_uri );
 			foreach ( $adapter->challenge_headers( $resource, $price, AgentToll_Settings::currency(), $req_url ) as $k => $v ) {
 				$headers[ $k ] = $v;
 			}
@@ -454,7 +509,14 @@ final class AgentToll_Interceptor {
 		return $headers;
 	}
 
-	/** @return array<string,mixed> */
+	/**
+	 * Challenge body.
+	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param string $reason Reason.
+	 * @return array<string,mixed>
+	 */
 	private function challenge_body( string $resource, string $price, string $reason ): array {
 		$adapter  = AgentToll_Settlement_Registry::active();
 		$currency = AgentToll_Settings::currency();
@@ -500,10 +562,21 @@ final class AgentToll_Interceptor {
 		return '' !== $query ? $path . '?' . $query : $path;
 	}
 
+	/**
+	 * Is in flight reason.
+	 *
+	 * @param string $reason Reason.
+	 */
 	private function is_in_flight_reason( string $reason ): bool {
 		return in_array( $reason, array( 'payment_in_flight', 'payment_pending' ), true );
 	}
 
+	/**
+	 * Send in flight and exit.
+	 *
+	 * @param string $reason Reason.
+	 * @param float  $t0 T0.
+	 */
 	private function send_in_flight_and_exit( string $reason, float $t0 ): void {
 		status_header( 409 );
 		header( 'Content-Type: application/json; charset=utf-8' );
@@ -524,6 +597,14 @@ final class AgentToll_Interceptor {
 		exit;
 	}
 
+	/**
+	 * Send 402 and exit.
+	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param string $reason Reason.
+	 * @param float  $t0 T0.
+	 */
 	private function send_402_and_exit( string $resource, string $price, string $reason, float $t0 ): void {
 		status_header( 402 );
 		nocache_headers();
@@ -541,8 +622,15 @@ final class AgentToll_Interceptor {
 		exit;
 	}
 
+	/**
+	 * Mark paid response.
+	 *
+	 * @param float  $t0 T0.
+	 * @param string $payment_response Payment response.
+	 */
 	private function mark_paid_response( float $t0, string $payment_response = '' ): void {
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Standard WP page-cache bypass constant.
 			define( 'DONOTCACHEPAGE', true );
 		}
 		if ( ! headers_sent() ) {
@@ -556,10 +644,25 @@ final class AgentToll_Interceptor {
 		}
 	}
 
+	/**
+	 * Server timing.
+	 *
+	 * @param float $t0 T0.
+	 */
 	private function server_timing( float $t0 ): string {
 		return sprintf( 'agenttoll;dur=%.2f', ( microtime( true ) - $t0 ) * 1000 );
 	}
 
+	/**
+	 * Defer log.
+	 *
+	 * @param string $ua Ua.
+	 * @param int    $post_id Post id.
+	 * @param string $status Status.
+	 * @param string $resource Resource.
+	 * @param string $amount Amount.
+	 * @param string $tx_hash Tx hash.
+	 */
 	private function defer_log( string $ua, int $post_id, string $status, string $resource = '', string $amount = '', string $tx_hash = '' ): void {
 		add_action(
 			'shutdown',
@@ -569,13 +672,14 @@ final class AgentToll_Interceptor {
 		);
 	}
 
-	/* ------------------------------------------------------------------ *
-	 * /llms.txt (virtual)
-	 * ------------------------------------------------------------------ */
+	// Virtual /llms.txt endpoint.
 
+	/**
+	 * Is llms txt request.
+	 */
 	private function is_llms_txt_request(): bool {
-		$uri = $_SERVER['REQUEST_URI'] ?? '';
-		if ( ! is_string( $uri ) || false === stripos( $uri, 'llms.txt' ) || ! is_404() ) {
+		$uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REQUEST_URI'] ) ) : '';
+		if ( '' === $uri || false === stripos( $uri, 'llms.txt' ) || ! is_404() ) {
 			return false;
 		}
 		$req  = untrailingslashit( (string) wp_parse_url( $uri, PHP_URL_PATH ) );
@@ -583,7 +687,11 @@ final class AgentToll_Interceptor {
 		return $req === $mine;
 	}
 
-	/** @param array<string,mixed> $settings Plugin settings. */
+	/**
+	 * Build llms txt.
+	 *
+	 * @param array<string,mixed> $settings Plugin settings.
+	 */
 	public function build_llms_txt( array $settings ): string {
 		$adapter  = AgentToll_Settlement_Registry::active();
 		$protocol = $adapter ? $adapter->protocol() : 'monitor-only';
@@ -598,14 +706,18 @@ final class AgentToll_Interceptor {
 		$lines[]  = '- AI crawlers (e.g. ' . implode( ', ', array_slice( (array) $settings['blocked_uas'], 0, 5 ) ) . '): paid per request via HTTP 402.';
 		$lines[]  = '- Default price: ' . AgentToll_Settings::format_price( $settings['price'] ) . ' ' . AgentToll_Settings::currency() . ' per post.';
 		$lines[]  = '- Protocol: ' . $protocol . ' (pluggable: x402, L402).';
-		$lines[] = '- Payment endpoint: ' . rest_url( AgentToll_Payment_Verifier::REST_NAMESPACE . AgentToll_Payment_Verifier::REST_ROUTE );
-		$lines[] = '- Flow: request a post -> receive 402 + X-Payment-* headers -> settle -> retry with "Authorization: Bearer <token>".';
-		$lines[] = '';
+		$lines[]  = '- Payment endpoint: ' . rest_url( AgentToll_Payment_Verifier::REST_NAMESPACE . AgentToll_Payment_Verifier::REST_ROUTE );
+		$lines[]  = '- Flow: request a post -> receive 402 + X-Payment-* headers -> settle -> retry with "Authorization: Bearer <token>".';
+		$lines[]  = '';
 
 		return implode( "\n", $lines );
 	}
 
-	/** @param array<string,mixed> $settings Plugin settings. */
+	/**
+	 * Serve llms txt.
+	 *
+	 * @param array<string,mixed> $settings Plugin settings.
+	 */
 	private function serve_llms_txt( array $settings ): void {
 		status_header( 200 );
 		header( 'Content-Type: text/plain; charset=utf-8' );

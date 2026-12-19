@@ -2,26 +2,48 @@
 /**
  * Admin UI: Settings > AgentToll (settings form + recent AI crawler logs).
  *
- * @package AgentToll_WP
+ * @package AgentToll
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Admin.
+ */
 final class AgentToll_Admin {
 
 	private const PAGE_SLUG = 'agenttoll';
 	private const GROUP     = 'agenttoll_group';
 
+	/**
+	 * Logger instance.
+	 *
+	 * @var AgentToll_Logger
+	 */
 	private AgentToll_Logger $logger;
+	/**
+	 * Payments ledger instance.
+	 *
+	 * @var AgentToll_Payments
+	 */
 	private AgentToll_Payments $payments;
 
+	/**
+	 * Construct.
+	 *
+	 * @param AgentToll_Logger        $logger Logger.
+	 * @param AgentToll_Payments|null $payments Payments.
+	 */
 	public function __construct( AgentToll_Logger $logger, ?AgentToll_Payments $payments = null ) {
 		$this->logger   = $logger;
 		$this->payments = $payments ?? new AgentToll_Payments();
 	}
 
+	/**
+	 * Register.
+	 */
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
@@ -35,6 +57,9 @@ final class AgentToll_Admin {
 		add_filter( 'plugin_action_links_' . plugin_basename( AGENTTOLL_FILE ), array( $this, 'action_links' ) );
 	}
 
+	/**
+	 * Add menu.
+	 */
 	public function add_menu(): void {
 		add_options_page(
 			__( 'AgentToll', 'agenttoll' ),
@@ -46,6 +71,8 @@ final class AgentToll_Admin {
 	}
 
 	/**
+	 * Action links.
+	 *
 	 * @param string[] $links Existing links.
 	 * @return string[]
 	 */
@@ -55,6 +82,9 @@ final class AgentToll_Admin {
 		return $links;
 	}
 
+	/**
+	 * Register settings.
+	 */
 	public function register_settings(): void {
 		register_setting(
 			self::GROUP,
@@ -78,6 +108,8 @@ final class AgentToll_Admin {
 	}
 
 	/**
+	 * Sanitize.
+	 *
 	 * @param mixed $input Raw submitted value.
 	 * @return array<string,mixed>
 	 */
@@ -179,8 +211,8 @@ final class AgentToll_Admin {
 			$pay_to = (string) ( $existing['x402_pay_to'] ?? '' );
 		}
 
-		$presets     = AgentToll_Settings::x402_facilitator_presets();
-		$preset_key  = isset( $input['x402_facilitator_preset'] ) ? sanitize_key( (string) $input['x402_facilitator_preset'] ) : (string) ( $existing['x402_facilitator_preset'] ?? 'x402_org' );
+		$presets    = AgentToll_Settings::x402_facilitator_presets();
+		$preset_key = isset( $input['x402_facilitator_preset'] ) ? sanitize_key( (string) $input['x402_facilitator_preset'] ) : (string) ( $existing['x402_facilitator_preset'] ?? 'x402_org' );
 		if ( ! isset( $presets[ $preset_key ] ) ) {
 			$preset_key = 'custom';
 		}
@@ -256,17 +288,17 @@ final class AgentToll_Admin {
 		$net_assets = AgentToll_Settings::x402_asset_for( $network );
 
 		return array(
-			'enabled'              => empty( $input['enabled'] ) ? 0 : 1,
-			'mode'                 => $mode,
-			'price'                => $price,
-			'price_floor'          => $price_floor,
-			'currency'             => $currency,
-			'blocked_uas'          => $this->sanitize_list( $input['blocked_uas'] ?? array() ),
-			'whitelist_uas'        => $this->sanitize_list( $input['whitelist_uas'] ?? array() ),
-			'secret_key'           => $secret,
-			'token_ttl'            => $ttl,
-			'adapter'              => $adapter,
-			'rate_limit_rpm'       => $rate_limit,
+			'enabled'                 => empty( $input['enabled'] ) ? 0 : 1,
+			'mode'                    => $mode,
+			'price'                   => $price,
+			'price_floor'             => $price_floor,
+			'currency'                => $currency,
+			'blocked_uas'             => $this->sanitize_list( $input['blocked_uas'] ?? array() ),
+			'whitelist_uas'           => $this->sanitize_list( $input['whitelist_uas'] ?? array() ),
+			'secret_key'              => $secret,
+			'token_ttl'               => $ttl,
+			'adapter'                 => $adapter,
+			'rate_limit_rpm'          => $rate_limit,
 			'x402_environment'        => $x402_env,
 			'x402_network'            => $network,
 			'x402_asset'              => $net_assets['asset'],
@@ -276,23 +308,26 @@ final class AgentToll_Admin {
 			'x402_facilitator_preset' => $preset_key,
 			'x402_auth_mode'          => $auth_mode,
 			'x402_facilitator_url'    => $facilitator,
-			'l402_provider'        => $l402_provider,
-			'l402_invoice_url'     => $l402_url,
-			'l402_api_key'         => sanitize_text_field( trim( (string) ( $input['l402_api_key'] ?? $existing['l402_api_key'] ?? '' ) ) ),
-			'challenge_empty_ua'   => empty( $input['challenge_empty_ua'] ) ? 0 : 1,
-			'verify_search_bots'   => empty( $input['verify_search_bots'] ) ? 0 : 1,
-			'protect_feeds_search' => empty( $input['protect_feeds_search'] ) ? 0 : 1,
-			'single_use_tokens'    => empty( $input['single_use_tokens'] ) ? 0 : 1,
+			'l402_provider'           => $l402_provider,
+			'l402_invoice_url'        => $l402_url,
+			'l402_api_key'            => sanitize_text_field( trim( (string) ( $input['l402_api_key'] ?? $existing['l402_api_key'] ?? '' ) ) ),
+			'challenge_empty_ua'      => empty( $input['challenge_empty_ua'] ) ? 0 : 1,
+			'verify_search_bots'      => empty( $input['verify_search_bots'] ) ? 0 : 1,
+			'protect_feeds_search'    => empty( $input['protect_feeds_search'] ) ? 0 : 1,
+			'single_use_tokens'       => empty( $input['single_use_tokens'] ) ? 0 : 1,
 		);
 	}
 
 	/**
+	 * Sanitize list.
+	 *
 	 * @param mixed $value Textarea string or array.
 	 * @return string[]
 	 */
 	private function sanitize_list( $value ): array {
 		if ( is_string( $value ) ) {
-			$value = preg_split( '/[\r\n,]+/', $value ) ?: array();
+			$split = preg_split( '/[\r\n,]+/', $value );
+			$value = is_array( $split ) ? $split : array();
 		}
 		$out = array();
 		foreach ( (array) $value as $item ) {
@@ -304,6 +339,9 @@ final class AgentToll_Admin {
 		return array_slice( array_values( $out ), 0, 100 );
 	}
 
+	/**
+	 * Admin notices.
+	 */
 	public function admin_notices(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
@@ -331,6 +369,9 @@ final class AgentToll_Admin {
 		}
 	}
 
+	/**
+	 * Handle test facilitator.
+	 */
 	public function handle_test_facilitator(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'agenttoll' ), 403 );
@@ -347,6 +388,9 @@ final class AgentToll_Admin {
 		exit;
 	}
 
+	/**
+	 * Handle clear logs.
+	 */
 	public function handle_clear_logs(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'agenttoll' ), 403 );
@@ -357,6 +401,9 @@ final class AgentToll_Admin {
 		exit;
 	}
 
+	/**
+	 * Handle export logs.
+	 */
 	public function handle_export_logs(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'agenttoll' ), 403 );
@@ -373,17 +420,16 @@ final class AgentToll_Admin {
 	}
 
 	/**
+	 * Build logs csv.
+	 *
 	 * @param object[] $rows Log rows.
 	 */
 	public function build_logs_csv( array $rows ): string {
-		$out = fopen( 'php://temp', 'r+' );
-		if ( false === $out ) {
-			return '';
-		}
-		fputcsv( $out, array( 'id', 'created_at_utc', 'status', 'post_id', 'resource', 'amount', 'user_agent' ) );
+		$lines = array(
+			$this->csv_row( array( 'id', 'created_at_utc', 'status', 'post_id', 'resource', 'amount', 'user_agent' ) ),
+		);
 		foreach ( $rows as $row ) {
-			fputcsv(
-				$out,
+			$lines[] = $this->csv_row(
 				array(
 					(int) $row->id,
 					(string) $row->created_at,
@@ -395,12 +441,12 @@ final class AgentToll_Admin {
 				)
 			);
 		}
-		rewind( $out );
-		$csv = (string) stream_get_contents( $out );
-		fclose( $out );
-		return $csv;
+		return implode( '', $lines );
 	}
 
+	/**
+	 * Handle export payments.
+	 */
 	public function handle_export_payments(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'Permission denied.', 'agenttoll' ), 403 );
@@ -417,17 +463,16 @@ final class AgentToll_Admin {
 	}
 
 	/**
+	 * Build payments csv.
+	 *
 	 * @param object[] $rows Payment ledger rows.
 	 */
 	public function build_payments_csv( array $rows ): string {
-		$out = fopen( 'php://temp', 'r+' );
-		if ( false === $out ) {
-			return '';
-		}
-		fputcsv( $out, array( 'id', 'created_at_utc', 'adapter', 'status', 'amount_atomic', 'asset', 'network', 'resource', 'tx_hash', 'proof_hash' ) );
+		$lines = array(
+			$this->csv_row( array( 'id', 'created_at_utc', 'adapter', 'status', 'amount_atomic', 'asset', 'network', 'resource', 'tx_hash', 'proof_hash' ) ),
+		);
 		foreach ( $rows as $row ) {
-			fputcsv(
-				$out,
+			$lines[] = $this->csv_row(
 				array(
 					(int) $row->id,
 					(string) $row->created_at,
@@ -442,12 +487,29 @@ final class AgentToll_Admin {
 				)
 			);
 		}
-		rewind( $out );
-		$csv = (string) stream_get_contents( $out );
-		fclose( $out );
-		return $csv;
+		return implode( '', $lines );
 	}
 
+	/**
+	 * Format a single RFC 4180 CSV line without filesystem calls.
+	 *
+	 * @param array<int,int|string> $fields Row values.
+	 */
+	private function csv_row( array $fields ): string {
+		$escaped = array();
+		foreach ( $fields as $field ) {
+			$str = (string) $field;
+			if ( strpbrk( $str, ",\"\n\r" ) !== false ) {
+				$str = '"' . str_replace( '"', '""', $str ) . '"';
+			}
+			$escaped[] = $str;
+		}
+		return implode( ',', $escaped ) . "\n";
+	}
+
+	/**
+	 * Add meta boxes.
+	 */
 	public function add_meta_boxes(): void {
 		foreach ( AgentToll_Settings::protected_post_types() as $post_type ) {
 			add_meta_box(
@@ -461,6 +523,11 @@ final class AgentToll_Admin {
 		}
 	}
 
+	/**
+	 * Render meta box.
+	 *
+	 * @param WP_Post $post Post.
+	 */
 	public function render_meta_box( WP_Post $post ): void {
 		wp_nonce_field( 'agenttoll_meta_box', 'agenttoll_meta_nonce' );
 		$price  = (string) get_post_meta( $post->ID, '_agenttoll_price', true );
@@ -490,6 +557,11 @@ final class AgentToll_Admin {
 		<?php
 	}
 
+	/**
+	 * Save meta box.
+	 *
+	 * @param int $post_id Post id.
+	 */
 	public function save_meta_box( int $post_id ): void {
 		if ( ! isset( $_POST['agenttoll_meta_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['agenttoll_meta_nonce'] ) ), 'agenttoll_meta_box' ) ) {
 			return;
@@ -515,6 +587,9 @@ final class AgentToll_Admin {
 		}
 	}
 
+	/**
+	 * Render page.
+	 */
 	public function render_page(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;

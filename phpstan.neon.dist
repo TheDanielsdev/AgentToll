@@ -1,0 +1,11 @@
+parameters:
+    level: 5
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - agenttoll.php
+        - uninstall.php
+        - includes
+    ignoreErrors:
+        # WP-CLI is an optional runtime dependency loaded only when WP_CLI is defined.
+        - '#Call to static method [a-zA-Z0-9_]+\(\) on an unknown class WP_CLI#'
+        - '#Function WP_CLI\\Utils\\format_items not found#'

@@ -12,13 +12,16 @@
  * `agenttoll_verify_settlement` filter and return true only after the payment
  * proof has been validated. Everything else (tokens, headers, logging) stays.
  *
- * @package AgentToll_WP
+ * @package AgentToll
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Payment Verifier.
+ */
 final class AgentToll_Payment_Verifier {
 
 	public const REST_NAMESPACE      = 'agenttoll/v1';
@@ -26,16 +29,32 @@ final class AgentToll_Payment_Verifier {
 	public const COLLECTION_RESOURCE = 'rest:wp/v2/posts';
 	private const MAX_TOKEN_LENGTH   = 1024;
 
+	/**
+	 * Payments ledger instance.
+	 *
+	 * @var AgentToll_Payments
+	 */
 	private AgentToll_Payments $payments;
 
+	/**
+	 * Construct.
+	 *
+	 * @param AgentToll_Payments|null $payments Payments.
+	 */
 	public function __construct( ?AgentToll_Payments $payments = null ) {
 		$this->payments = $payments ?? new AgentToll_Payments();
 	}
 
+	/**
+	 * Register.
+	 */
 	public function register(): void {
 		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
 	}
 
+	/**
+	 * Register routes.
+	 */
 	public function register_routes(): void {
 		register_rest_route(
 			self::REST_NAMESPACE,
@@ -62,8 +81,9 @@ final class AgentToll_Payment_Verifier {
 	}
 
 	/**
-	 * POST /wp-json/agenttoll/v1/verify  (v0.1: mock settlement)
+	 * POST /wp-json/agenttoll/v1/verify  (v0.1: mock settlement).
 	 *
+	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function handle_verify( WP_REST_Request $request ) {
@@ -156,8 +176,8 @@ final class AgentToll_Payment_Verifier {
 			$this->payments->mark_settled( $ledger_id, $tx_hash, $receipt_json );
 		}
 
-		$issued   = $this->issue_token( $resource, $amount_atomic, null, $currency );
-		$data     = array(
+		$issued = $this->issue_token( $resource, $amount_atomic, null, $currency );
+		$data   = array(
 			'token'      => $issued['token'],
 			'token_type' => 'Bearer',
 			'expires_in' => (int) $issued['claims']['exp'] - (int) $issued['claims']['iat'],
@@ -172,15 +192,19 @@ final class AgentToll_Payment_Verifier {
 		$response = new WP_REST_Response( $data, 200 );
 		$response->header( 'Cache-Control', 'no-store' );
 		if ( '' !== $receipt_json ) {
+			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Required by x402 v2 PAYMENT-RESPONSE header format.
 			$response->header( 'PAYMENT-RESPONSE', base64_encode( $receipt_json ) );
 		}
 		return $response;
 	}
 
 	/**
-	 * Verify a direct payment header on a resource request (e.g. x402 PAYMENT-SIGNATURE
-	 * or L402 Authorization: L402 <macaroon>:<preimage>).
+	 * Verify a direct payment header on a resource request (e.g. x402 PAYMENT-SIGNATURE.
 	 *
+	 * @param string $resource Resource.
+	 * @param string $price Price.
+	 * @param string $raw_proof Raw proof.
+	 * @param string $header_name Header name.
 	 * @return array{ok:bool,reason:string,tx_hash:string,payment_response:string}
 	 */
 	public function verify_direct_payment( string $resource, string $price, string $raw_proof, string $header_name ): array {
@@ -215,7 +239,8 @@ final class AgentToll_Payment_Verifier {
 				return $fail( $acq['reason'] );
 			}
 			if ( 'idempotent' === $acq['action'] ) {
-				$row     = $acq['row'];
+				$row = $acq['row'];
+				// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Required by x402 v2 PAYMENT-RESPONSE header format.
 				$encoded = ! empty( $row->receipt_json ) ? base64_encode( (string) $row->receipt_json ) : '';
 				return array(
 					'ok'               => true,
@@ -227,12 +252,10 @@ final class AgentToll_Payment_Verifier {
 			$ledger_id = $acq['id'];
 		}
 
-		$headers = array( $header_name => $raw_proof );
-		$req     = new WP_REST_Request( 'POST', '/agenttoll/v1/verify', array( 'resource' => $resource ), $headers );
-		if ( method_exists( $req, 'set_param' ) ) {
-			$req->set_param( 'resource', $resource );
-			$req->set_param( 'payment_proof', $raw_proof );
-		}
+		$req = new WP_REST_Request( 'POST', '/agenttoll/v1/verify' );
+		$req->set_header( $header_name, $raw_proof );
+		$req->set_param( 'resource', $resource );
+		$req->set_param( 'payment_proof', $raw_proof );
 
 		$currency       = AgentToll_Settings::currency();
 		$adapter_result = $adapter->verify( $req, $resource, $price, $currency );
@@ -256,6 +279,7 @@ final class AgentToll_Payment_Verifier {
 		if ( false !== $ledger_id ) {
 			$this->payments->mark_settled( $ledger_id, $tx_hash, $receipt_json );
 		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Required by x402 v2 PAYMENT-RESPONSE header format.
 		$encoded = '' !== $receipt_json ? base64_encode( $receipt_json ) : '';
 
 		return array(
@@ -289,7 +313,7 @@ final class AgentToll_Payment_Verifier {
 				continue;
 			}
 
-			// Circle pending status polling via GET /status/{paymentId}
+			// Circle pending status polling via GET /status/{paymentId}.
 			if ( ! empty( $pending['payment_id'] ) ) {
 				$not_before = (int) ( $pending['not_before'] ?? 0 );
 				if ( $not_before > time() ) {
@@ -334,6 +358,13 @@ final class AgentToll_Payment_Verifier {
 		}
 	}
 
+	/**
+	 * Record error state.
+	 *
+	 * @param int                          $ledger_id Ledger id.
+	 * @param WP_Error                     $err Err.
+	 * @param AgentToll_Settlement_Adapter $adapter Adapter.
+	 */
 	private function record_error_state( int $ledger_id, WP_Error $err, AgentToll_Settlement_Adapter $adapter ): void {
 		$data = $err->get_error_data();
 		if ( is_array( $data ) && ! empty( $data['pending'] ) ) {
@@ -350,6 +381,12 @@ final class AgentToll_Payment_Verifier {
 	}
 
 	/**
+	 * Issue token.
+	 *
+	 * @param string      $resource Resource.
+	 * @param int         $amount_micro Amount micro.
+	 * @param int|null    $ttl Ttl.
+	 * @param string|null $currency Currency.
 	 * @return array{token:string,claims:array<string,mixed>}
 	 */
 	public function issue_token( string $resource, int $amount_micro, ?int $ttl = null, ?string $currency = null ): array {
@@ -447,6 +484,8 @@ final class AgentToll_Payment_Verifier {
 
 	/**
 	 * Map a resource id to a protected, published post (0 = collection/feed/search). Null if invalid.
+	 *
+	 * @param string $resource Resource.
 	 */
 	private function resolve_resource( string $resource ): ?int {
 		if ( self::COLLECTION_RESOURCE === $resource ) {
@@ -477,6 +516,8 @@ final class AgentToll_Payment_Verifier {
 
 	/**
 	 * Simple per-IP transient rate limiter for /verify.
+	 *
+	 * @param WP_REST_Request $request Request.
 	 */
 	private function check_rate_limit( WP_REST_Request $request ): ?WP_Error {
 		$rpm = (int) apply_filters(
@@ -488,7 +529,7 @@ final class AgentToll_Payment_Verifier {
 			return null;
 		}
 
-		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : 'unknown';
+		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
 		$key   = 'agenttoll_rl_' . md5( $ip );
 		$count = (int) get_transient( $key );
 		if ( $count >= $rpm ) {
@@ -505,6 +546,11 @@ final class AgentToll_Payment_Verifier {
 		return null;
 	}
 
+	/**
+	 * Extract proof string.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 */
 	private function extract_proof_string( WP_REST_Request $request ): string {
 		$proof = trim( (string) $request->get_param( 'payment_proof' ) );
 		if ( '' !== $proof ) {
@@ -523,11 +569,19 @@ final class AgentToll_Payment_Verifier {
 		return '';
 	}
 
+	/**
+	 * Key.
+	 */
 	private function key(): string {
 		return AgentToll_Settings::secret_key();
 	}
 
-	/** @return array{ok:bool,reason:string} */
+	/**
+	 * Fail.
+	 *
+	 * @param string $reason Reason.
+	 * @return array{ok:bool,reason:string}
+	 */
 	private function fail( string $reason ): array {
 		return array(
 			'ok'     => false,
@@ -535,11 +589,23 @@ final class AgentToll_Payment_Verifier {
 		);
 	}
 
+	/**
+	 * B64url encode.
+	 *
+	 * @param string $data Data.
+	 */
 	public static function b64url_encode( string $data ): string {
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Base64url encoding for HMAC-SHA256 token payload.
 		return rtrim( strtr( base64_encode( $data ), '+/', '-_' ), '=' );
 	}
 
+	/**
+	 * B64url decode.
+	 *
+	 * @param string $data Data.
+	 */
 	public static function b64url_decode( string $data ): string|false {
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Base64url decoding for HMAC-SHA256 token payload.
 		return base64_decode( strtr( $data, '-_', '+/' ), true );
 	}
 }

@@ -2,13 +2,16 @@
 /**
  * Lightweight access log (custom table, capped row count).
  *
- * @package AgentToll_WP
+ * @package AgentToll
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Lightweight access log (custom table, capped row count).
+ */
 final class AgentToll_Logger {
 
 	public const STATUS_BLOCKED   = 'blocked';
@@ -17,11 +20,17 @@ final class AgentToll_Logger {
 	public const STATUS_MONITORED = 'monitored';
 	public const MAX_ROWS         = 500;
 
+	/**
+	 * Table.
+	 */
 	public static function table(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'agenttoll_logs';
 	}
 
+	/**
+	 * Install.
+	 */
 	public static function install(): void {
 		global $wpdb;
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -44,9 +53,20 @@ final class AgentToll_Logger {
 		);
 	}
 
+	/**
+	 * Log.
+	 *
+	 * @param string $user_agent User agent.
+	 * @param int    $post_id Post id.
+	 * @param string $status Status.
+	 * @param string $resource Resource.
+	 * @param string $amount Amount.
+	 * @param string $tx_hash Tx hash.
+	 */
 	public function log( string $user_agent, int $post_id, string $status, string $resource = '', string $amount = '', string $tx_hash = '' ): void {
 		global $wpdb;
 
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom plugin log table.
 		$wpdb->insert(
 			self::table(),
 			array(
@@ -62,29 +82,36 @@ final class AgentToll_Logger {
 		);
 
 		// Cheap probabilistic pruning keeps the table bounded without cron.
-		if ( 1 === mt_rand( 1, 50 ) ) {
+		if ( 1 === wp_rand( 1, 50 ) ) {
 			$this->prune();
 		}
 	}
 
 	/**
+	 * Recent.
+	 *
+	 * @param int $limit Limit.
 	 * @return object[]
 	 */
 	public function recent( int $limit = 50 ): array {
 		global $wpdb;
 		$table = self::table();
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is internal.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom plugin log table; uncached by design.
 		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} ORDER BY id DESC LIMIT %d", $limit ) );
 		return is_array( $rows ) ? $rows : array();
 	}
 
-	/** @return array{blocked:int,paid:int} */
+	/**
+	 * Counts.
+	 *
+	 * @return array{blocked:int,paid:int}
+	 */
 	public function counts(): array {
 		global $wpdb;
 		$table = self::table();
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is internal.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom plugin log table; uncached by design.
 		$rows   = $wpdb->get_results( "SELECT status, COUNT(*) AS n FROM {$table} GROUP BY status" );
 		$counts = array(
 			'blocked'   => 0,
@@ -100,20 +127,27 @@ final class AgentToll_Logger {
 		return $counts;
 	}
 
+	/**
+	 * Clear.
+	 */
 	public function clear(): void {
 		global $wpdb;
 		$table = self::table();
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is internal.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom plugin log table clear.
 		$wpdb->query( "TRUNCATE TABLE {$table}" );
 	}
 
+	/**
+	 * Prune.
+	 */
 	private function prune(): void {
 		global $wpdb;
 		$table = self::table();
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is internal.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom plugin log table pruning.
 		$wpdb->query(
 			$wpdb->prepare(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is internal.
 				"DELETE FROM {$table} WHERE id <= ( SELECT id FROM ( SELECT id FROM {$table} ORDER BY id DESC LIMIT 1 OFFSET %d ) AS t )",
 				self::MAX_ROWS
 			)

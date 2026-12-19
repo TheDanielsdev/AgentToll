@@ -2,30 +2,39 @@
 /**
  * Settings access + pricing helpers (shared by interceptor, verifier, admin).
  *
- * @package AgentToll_WP
+ * @package AgentToll
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+/**
+ * Settings.
+ */
 final class AgentToll_Settings {
 
 	public const OPTION = 'agenttoll_settings';
 
-	/** @var array<string,mixed>|null */
+	/**
+	 * $cache.
+	 *
+	 * @var array<string,mixed>|null
+	 */
 	private static ?array $cache = null;
 
 	/**
+	 * Defaults.
+	 *
 	 * @return array<string,mixed>
 	 */
 	public static function defaults(): array {
 		return array(
-			'enabled'              => 1,
-			'mode'                 => 'monitor',
-			'price'                => '0.005',
-			'currency'             => 'USD',
-			'blocked_uas'          => array(
+			'enabled'                 => 1,
+			'mode'                    => 'monitor',
+			'price'                   => '0.005',
+			'currency'                => 'USD',
+			'blocked_uas'             => array(
 				'GPTBot',
 				'ChatGPT-User',
 				'OAI-SearchBot',
@@ -41,42 +50,51 @@ final class AgentToll_Settings {
 				'cohere-ai',
 				'Diffbot',
 			),
-			'whitelist_uas'        => array(
+			'whitelist_uas'           => array(
 				'archive.org_bot',
 			),
-			'secret_key'           => '',
-			'token_ttl'            => 300,
-			'price_floor'          => '0.01',
-			'adapter'              => 'x402',
-			'rate_limit_rpm'       => 60,
-			'x402_environment'       => 'testnet',
-			'x402_network'           => 'eip155:84532',
-			'x402_asset'             => '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
-			'x402_asset_name'        => 'USDC',
-			'x402_asset_version'     => '2',
-			'x402_pay_to'            => '',
-			'x402_facilitator_preset'=> 'x402_org',
-			'x402_auth_mode'         => 'none',
-			'x402_facilitator_url'   => 'https://x402.org/facilitator',
-			'l402_provider'        => 'lnbits',
-			'l402_invoice_url'     => '',
-			'l402_api_key'         => '',
-			'challenge_empty_ua'   => 0,
-			'verify_search_bots'   => 0,
-			'protect_feeds_search' => 1,
-			'single_use_tokens'    => 0,
+			'secret_key'              => '',
+			'token_ttl'               => 300,
+			'price_floor'             => '0.01',
+			'adapter'                 => 'x402',
+			'rate_limit_rpm'          => 60,
+			'x402_environment'        => 'testnet',
+			'x402_network'            => 'eip155:84532',
+			'x402_asset'              => '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
+			'x402_asset_name'         => 'USDC',
+			'x402_asset_version'      => '2',
+			'x402_pay_to'             => '',
+			'x402_facilitator_preset' => 'x402_org',
+			'x402_auth_mode'          => 'none',
+			'x402_facilitator_url'    => 'https://x402.org/facilitator',
+			'l402_provider'           => 'lnbits',
+			'l402_invoice_url'        => '',
+			'l402_api_key'            => '',
+			'challenge_empty_ua'      => 0,
+			'verify_search_bots'      => 0,
+			'protect_feeds_search'    => 1,
+			'single_use_tokens'       => 0,
 		);
 	}
 
+	/**
+	 * Is mock allowed.
+	 */
 	public static function is_mock_allowed(): bool {
 		return defined( 'AGENTTOLL_ALLOW_MOCK' ) && AGENTTOLL_ALLOW_MOCK
 			&& defined( 'WP_DEBUG' ) && WP_DEBUG;
 	}
 
+	/**
+	 * Is experimental allowed.
+	 */
 	public static function is_experimental_allowed(): bool {
 		return defined( 'AGENTTOLL_EXPERIMENTAL' ) && AGENTTOLL_EXPERIMENTAL;
 	}
 
+	/**
+	 * Is mainnet allowed.
+	 */
 	public static function is_mainnet_allowed(): bool {
 		return defined( 'AGENTTOLL_ENABLE_MAINNET' ) && AGENTTOLL_ENABLE_MAINNET;
 	}
@@ -106,6 +124,9 @@ final class AgentToll_Settings {
 	}
 
 	/**
+	 * X402 asset for.
+	 *
+	 * @param string $network Network.
 	 * @return array{asset:string,name:string,version:string}
 	 */
 	public static function x402_asset_for( string $network ): array {
@@ -125,6 +146,9 @@ final class AgentToll_Settings {
 		);
 	}
 
+	/**
+	 * Is enforcing.
+	 */
 	public static function is_enforcing(): bool {
 		$s = self::get();
 		if ( empty( $s['enabled'] ) || 'enforce' !== ( $s['mode'] ?? 'monitor' ) ) {
@@ -136,6 +160,9 @@ final class AgentToll_Settings {
 		return true;
 	}
 
+	/**
+	 * Secret key.
+	 */
 	public static function secret_key(): string {
 		if ( defined( 'AGENTTOLL_SECRET_KEY' ) && is_string( AGENTTOLL_SECRET_KEY ) && strlen( AGENTTOLL_SECRET_KEY ) >= 32 ) {
 			return AGENTTOLL_SECRET_KEY;
@@ -144,6 +171,9 @@ final class AgentToll_Settings {
 		return ( is_string( $key ) && strlen( $key ) >= 32 ) ? $key : '';
 	}
 
+	/**
+	 * L402 api key.
+	 */
 	public static function l402_api_key(): string {
 		if ( defined( 'AGENTTOLL_L402_API_KEY' ) && is_string( AGENTTOLL_L402_API_KEY ) && '' !== AGENTTOLL_L402_API_KEY ) {
 			return AGENTTOLL_L402_API_KEY;
@@ -151,18 +181,27 @@ final class AgentToll_Settings {
 		return trim( (string) ( self::get()['l402_api_key'] ?? '' ) );
 	}
 
+	/**
+	 * Circle api key.
+	 */
 	public static function circle_api_key(): string {
 		return ( defined( 'AGENTTOLL_CIRCLE_API_KEY' ) && is_string( AGENTTOLL_CIRCLE_API_KEY ) )
 			? trim( AGENTTOLL_CIRCLE_API_KEY )
 			: '';
 	}
 
+	/**
+	 * Cdp api key id.
+	 */
 	public static function cdp_api_key_id(): string {
 		return ( defined( 'AGENTTOLL_CDP_API_KEY_ID' ) && is_string( AGENTTOLL_CDP_API_KEY_ID ) )
 			? trim( AGENTTOLL_CDP_API_KEY_ID )
 			: '';
 	}
 
+	/**
+	 * Cdp api key secret.
+	 */
 	public static function cdp_api_key_secret(): string {
 		return ( defined( 'AGENTTOLL_CDP_API_KEY_SECRET' ) && is_string( AGENTTOLL_CDP_API_KEY_SECRET ) )
 			? trim( AGENTTOLL_CDP_API_KEY_SECRET )
@@ -222,14 +261,23 @@ final class AgentToll_Settings {
 		return self::$cache;
 	}
 
+	/**
+	 * Flush cache.
+	 */
 	public static function flush_cache(): void {
 		self::$cache = null;
 	}
 
+	/**
+	 * Generate secret.
+	 */
 	public static function generate_secret(): string {
 		return bin2hex( random_bytes( 32 ) );
 	}
 
+	/**
+	 * Install defaults.
+	 */
 	public static function install_defaults(): void {
 		if ( false === get_option( self::OPTION, false ) ) {
 			$defaults               = self::defaults();
@@ -238,7 +286,11 @@ final class AgentToll_Settings {
 		}
 	}
 
-	/** Normalise a price to a trimmed decimal string, e.g. "0.005". */
+	/**
+	 * Normalise a price to a trimmed decimal string, e.g. "0.005".
+	 *
+	 * @param mixed $price Price.
+	 */
 	public static function format_price( $price ): string {
 		$micro = self::parse_price_micro( $price );
 		if ( null === $micro ) {
@@ -252,7 +304,8 @@ final class AgentToll_Settings {
 
 	/**
 	 * Parse a decimal price string into 6-decimal atomic micro-units.
-	 * Rejects negatives, >6 decimals, non-numeric strings, and prices > 100.000000.
+	 *
+	 * @param mixed $price Price.
 	 */
 	public static function parse_price_micro( $price ): ?int {
 		$raw = str_replace( ',', '.', trim( (string) $price ) );
@@ -271,14 +324,19 @@ final class AgentToll_Settings {
 		return $micro <= 100000000 ? $micro : null;
 	}
 
-	/** Price in millionths of a currency unit (exact string/integer math, no floats). */
+	/**
+	 * Price in millionths of a currency unit (exact string/integer math, no floats).
+	 *
+	 * @param mixed $price Price.
+	 */
 	public static function price_micro( $price ): int {
 		return self::parse_price_micro( $price ) ?? 0;
 	}
 
 	/**
-	 * Validate an EVM address: rejects zero address and verifies EIP-55 mixed-case checksum
-	 * when mixed-case hex is provided.
+	 * Validate an EVM address: rejects zero address and verifies EIP-55 mixed-case checksum.
+	 *
+	 * @param string $address Address.
 	 */
 	public static function is_valid_evm_address( string $address ): bool {
 		if ( ! preg_match( '/^0x([a-fA-F0-9]{40})$/', $address, $m ) ) {
@@ -290,7 +348,7 @@ final class AgentToll_Settings {
 		}
 		// Reject all-lowercase or all-uppercase in strict EIP-55 mode.
 		$lower = strtolower( $hex );
-		if ( $hex === $lower || $hex === strtoupper( $hex ) ) {
+		if ( $lower === $hex || strtoupper( $hex ) === $hex ) {
 			return false;
 		}
 		$hash = self::keccak256_hex( $lower );
@@ -308,6 +366,11 @@ final class AgentToll_Settings {
 		return true;
 	}
 
+	/**
+	 * Is valid https url.
+	 *
+	 * @param string $url Url.
+	 */
 	public static function is_valid_https_url( string $url ): bool {
 		$parts = wp_parse_url( $url );
 		return is_array( $parts )
@@ -317,17 +380,37 @@ final class AgentToll_Settings {
 
 	/**
 	 * Pure-PHP Keccak-256 (for EIP-55 checksum verification without external extensions).
+	 *
+	 * @param string $input Input.
 	 */
 	private static function keccak256_hex( string $input ): string {
-		$rc = array(
-			0x0000000000000001, 0x0000000000008082, -0x7fffffffffff7f76, -0x7fffffff7fff8000,
-			0x000000000000808b, 0x0000000080000001, -0x7fffffff7fff7f7f, -0x7fffffffffff7ff7,
-			0x000000000000008a, 0x0000000000000088, 0x0000000080008009, 0x000000008000000a,
-			0x000000008000808b, -0x7fffffffffffff75, -0x7fffffffffff7f77, -0x7fffffffffff7ffd,
-			-0x7fffffffffff7ffe, -0x7fffffffffffff80, 0x000000000000800a, -0x7fffffff7ffffff6,
-			-0x7fffffff7fff7f7f, -0x7fffffffffff7f80, 0x0000000080000001, -0x7fffffff7fff7ff8,
+		$rc    = array(
+			0x0000000000000001,
+			0x0000000000008082,
+			-0x7fffffffffff7f76,
+			-0x7fffffff7fff8000,
+			0x000000000000808b,
+			0x0000000080000001,
+			-0x7fffffff7fff7f7f,
+			-0x7fffffffffff7ff7,
+			0x000000000000008a,
+			0x0000000000000088,
+			0x0000000080008009,
+			0x000000008000000a,
+			0x000000008000808b,
+			-0x7fffffffffffff75,
+			-0x7fffffffffff7f77,
+			-0x7fffffffffff7ffd,
+			-0x7fffffffffff7ffe,
+			-0x7fffffffffffff80,
+			0x000000000000800a,
+			-0x7fffffff7ffffff6,
+			-0x7fffffff7fff7f7f,
+			-0x7fffffffffff7f80,
+			0x0000000080000001,
+			-0x7fffffff7fff7ff8,
 		);
-		$rot = array(
+		$rot   = array(
 			array( 0, 36, 3, 41, 18 ),
 			array( 1, 44, 10, 45, 2 ),
 			array( 62, 6, 43, 15, 61 ),
@@ -341,15 +424,16 @@ final class AgentToll_Settings {
 			return ( $x << $n ) | ( ( $x >> ( 64 - $n ) ) & ( ( 1 << $n ) - 1 ) );
 		};
 
-		$rate  = 136;
-		$bytes = array_values( unpack( 'C*', $input ) );
+		$rate    = 136;
+		$bytes   = array_values( unpack( 'C*', $input ) );
 		$bytes[] = 0x01;
-		while ( ( count( $bytes ) % $rate ) !== ( $rate - 1 ) ) {
-			$bytes[] = 0x00;
+		$pad_len = ( $rate - 1 ) - ( count( $bytes ) % $rate );
+		if ( $pad_len > 0 ) {
+			$bytes = array_merge( $bytes, array_fill( 0, $pad_len, 0x00 ) );
 		}
 		$bytes[] = 0x80;
 
-		$state = array_fill( 0, 5, array_fill( 0, 5, 0 ) );
+		$state  = array_fill( 0, 5, array_fill( 0, 5, 0 ) );
 		$chunks = array_chunk( $bytes, $rate );
 		foreach ( $chunks as $block ) {
 			for ( $i = 0; $i < 17; $i++ ) {
@@ -398,6 +482,8 @@ final class AgentToll_Settings {
 	}
 
 	/**
+	 * Protected post types.
+	 *
 	 * @return string[]
 	 */
 	public static function protected_post_types(): array {
@@ -426,6 +512,9 @@ final class AgentToll_Settings {
 		return $map;
 	}
 
+	/**
+	 * Currency.
+	 */
 	public static function currency(): string {
 		$cur = strtoupper( trim( (string) ( self::get()['currency'] ?? 'USD' ) ) );
 		return '' !== $cur ? $cur : 'USD';
@@ -433,7 +522,8 @@ final class AgentToll_Settings {
 
 	/**
 	 * Per-post price: `_agenttoll_price` meta overrides the global default.
-	 * Pass 0 for collection endpoints (default price).
+	 *
+	 * @param int $post_id Post id.
 	 */
 	public static function price_for( int $post_id ): string {
 		$price = self::get()['price'];
@@ -448,7 +538,11 @@ final class AgentToll_Settings {
 		return self::format_price( apply_filters( 'agenttoll_price', $price, $post_id ) );
 	}
 
-	/** Per-post opt-out: set `_agenttoll_exempt` meta to 1 (or use the filter). */
+	/**
+	 * Per-post opt-out: set `_agenttoll_exempt` meta to 1 (or use the filter).
+	 *
+	 * @param int $post_id Post id.
+	 */
 	public static function is_exempt( int $post_id ): bool {
 		$exempt = $post_id > 0 && (bool) get_post_meta( $post_id, '_agenttoll_exempt', true );
 		return (bool) apply_filters( 'agenttoll_is_exempt', $exempt, $post_id );

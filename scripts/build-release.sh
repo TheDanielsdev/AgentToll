@@ -10,13 +10,25 @@ if [[ -z "$VERSION" ]]; then
   exit 1
 fi
 
-ZIP_NAME="agenttoll-${VERSION}.zip"
-STAGE_DIR="$(mktemp -d)"
-trap 'rm -rf "$STAGE_DIR"' EXIT
+STAGE_ONLY=false
+if [[ "${1:-}" == "--stage-only" ]]; then
+  STAGE_ONLY=true
+fi
 
-mkdir -p "$STAGE_DIR/agenttoll"
-rsync -a --exclude-from=.distignore --exclude="dist/" --exclude="*.zip" ./ "$STAGE_DIR/agenttoll/"
+ZIP_NAME="agenttoll-${VERSION}.zip"
+BUILD_DIR="$ROOT_DIR/build"
+STAGE_DIR="$BUILD_DIR/agenttoll"
+
+rm -rf "$BUILD_DIR"
+mkdir -p "$STAGE_DIR"
+rsync -a --exclude-from=.distignore --exclude="build/" --exclude="dist/" --exclude="*.zip" ./ "$STAGE_DIR/"
+
+if [[ "$STAGE_ONLY" == "true" ]]; then
+  echo "Staged $STAGE_DIR"
+  exit 0
+fi
 
 rm -f "$ZIP_NAME"
-(cd "$STAGE_DIR" && zip -qr "$ROOT_DIR/$ZIP_NAME" agenttoll)
+(cd "$BUILD_DIR" && zip -qr "$ROOT_DIR/$ZIP_NAME" agenttoll)
+rm -rf "$BUILD_DIR"
 echo "Built $ROOT_DIR/$ZIP_NAME"

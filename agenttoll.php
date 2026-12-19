@@ -55,6 +55,9 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
  */
 final class AgentToll_Plugin {
 
+	/**
+	 * Boot the plugin hooks and services.
+	 */
 	public static function boot(): void {
 		self::maybe_upgrade();
 
@@ -81,6 +84,9 @@ final class AgentToll_Plugin {
 		}
 	}
 
+	/**
+	 * Install default options and database tables on activation.
+	 */
 	public static function activate(): void {
 		AgentToll_Settings::install_defaults();
 		AgentToll_Logger::install();
@@ -88,6 +94,9 @@ final class AgentToll_Plugin {
 		update_option( 'agenttoll_db_version', AGENTTOLL_DB_VERSION );
 	}
 
+	/**
+	 * Run database schema upgrades when DB version changes.
+	 */
 	private static function maybe_upgrade(): void {
 		if ( get_option( 'agenttoll_db_version' ) !== AGENTTOLL_DB_VERSION ) {
 			AgentToll_Logger::install();

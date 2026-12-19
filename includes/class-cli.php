@@ -2,7 +2,7 @@
 /**
  * WP-CLI commands for AgentToll.
  *
- * @package AgentToll_WP
+ * @package AgentToll
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -18,7 +18,13 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
  */
 final class AgentToll_CLI {
 
+	/**
+	 * Register WP-CLI commands.
+	 */
 	public static function register(): void {
+		/**
+		 * .
+		 */
 		WP_CLI::add_command( 'agenttoll', self::class );
 	}
 
@@ -28,8 +34,11 @@ final class AgentToll_CLI {
 	 * ## EXAMPLES
 	 *
 	 *     wp agenttoll status
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Associative arguments.
 	 */
-	public function status( array $args, array $assoc_args ): void {
+	public function status( array $args, array $assoc_args ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Required by WP-CLI command signature.
 		$s       = AgentToll_Settings::get();
 		$adapter = AgentToll_Settlement_Registry::active();
 		$counts  = ( new AgentToll_Logger() )->counts();
@@ -59,8 +68,11 @@ final class AgentToll_CLI {
 	 * ## EXAMPLES
 	 *
 	 *     wp agenttoll logs --limit=50
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Associative arguments.
 	 */
-	public function logs( array $args, array $assoc_args ): void {
+	public function logs( array $args, array $assoc_args ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Required by WP-CLI command signature.
 		$limit = max( 1, min( 500, (int) ( $assoc_args['limit'] ?? 20 ) ) );
 		$rows  = ( new AgentToll_Logger() )->recent( $limit );
 
@@ -92,8 +104,11 @@ final class AgentToll_CLI {
 	 *     wp agenttoll rotate-key
 	 *
 	 * @subcommand rotate-key
+	 *
+	 * @param array<int,string>   $args       Positional arguments.
+	 * @param array<string,mixed> $assoc_args Associative arguments.
 	 */
-	public function rotate_key( array $args, array $assoc_args ): void {
+	public function rotate_key( array $args, array $assoc_args ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Required by WP-CLI command signature.
 		$s               = AgentToll_Settings::get();
 		$s['secret_key'] = AgentToll_Settings::generate_secret();
 		update_option( AgentToll_Settings::OPTION, $s );

@@ -2,6 +2,7 @@
 .github
 .gitignore
 .distignore
+build
 .env*
 *.sqlite
 *.db
@@ -18,3 +19,5 @@ screenshots
 PRODUCTION_READINESS.md
 RELEASE_PLAN.md
 README.md
+phpcs.xml.dist
+phpstan.neon.dist

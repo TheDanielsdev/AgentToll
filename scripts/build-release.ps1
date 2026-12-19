@@ -1,3 +1,7 @@
+param(
+    [switch]$StageOnly
+)
+
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
@@ -9,12 +13,12 @@ if (-not $VersionLine) {
 }
 $Version = $VersionLine.Matches[0].Groups[1].Value
 
-$DistDir = Join-Path $Root "dist"
+$DistDir = Join-Path $Root "build"
 $StageDir = Join-Path $DistDir "agenttoll"
 $ZipPath = Join-Path $Root "agenttoll-$Version.zip"
 
 if (Test-Path $DistDir) { Remove-Item -Recurse -Force $DistDir }
-if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
+if (-not $StageOnly -and (Test-Path $ZipPath)) { Remove-Item -Force $ZipPath }
 
 New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
 
@@ -41,7 +45,10 @@ Get-ChildItem -Recurse -Force $StageDir | Where-Object {
     $n -like ".env*" -or $n -like "*.sqlite" -or $n -like "*.db" -or $n -eq "node_modules" -or $n -eq "payai_e2e_server.php"
 } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
-Compress-Archive -Path $StageDir -DestinationPath $ZipPath -Force
-Remove-Item -Recurse -Force $DistDir
-
-Write-Host "Built $ZipPath"
+if (-not $StageOnly) {
+    Compress-Archive -Path $StageDir -DestinationPath $ZipPath -Force
+    Remove-Item -Recurse -Force $DistDir
+    Write-Host "Built $ZipPath"
+} else {
+    Write-Host "Staged $StageDir"
+}

@@ -73,6 +73,7 @@ class WP_REST_Request {
 	public function set_param( string $key, $val ): void { $this->params[ $key ] = $val; }
 	public function get_param( string $key ) { return $this->params[ $key ] ?? null; }
 	public function get_header( string $key ): ?string { return $this->headers[ strtolower( $key ) ] ?? null; }
+	public function set_header( string $key, string $val ): void { $this->headers[ strtolower( $key ) ] = $val; }
 }
 
 class WP_REST_Response {

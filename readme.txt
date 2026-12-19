@@ -1,14 +1,14 @@
 === AgentToll ===
 Contributors: agenttoll
-Tags: ai, crawler, http-402, x402, micropayments, llms-txt
+Tags: ai, crawler, http-402, x402, llms-txt
 Requires at least: 6.0
-Tested up to: 6.7
+Tested up to: 7.2
 Requires PHP: 8.1
 Stable tag: 0.3.0-beta
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-HTTP 402 micropayment middleware for WordPress. Detects AI crawlers, answers with HTTP 402 Payment Required, and serves posts after verified x402 payment.
+HTTP 402 micropayment middleware for WordPress. Detects AI crawlers, answers with HTTP 402, and serves posts after verified x402 payment.
 
 == Description ==
 
