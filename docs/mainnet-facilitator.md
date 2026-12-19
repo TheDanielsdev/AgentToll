@@ -22,7 +22,7 @@
 | **Paths** | `/supported`, `/verify`, `/settle` | `/supported`, `/verify`, `/settle`, `/health` | `/supported`, `/verify`, `/settle`, `/status/{paymentId}` | `/supported`, `/verify`, `/settle` |
 | **Auth** | None | None | `Authorization: Bearer <AGENTTOLL_CIRCLE_API_KEY>` | Per-request JWT (`Authorization: Bearer <JWT>`, 120s TTL, scoped to method/host/path) |
 | **Pending / Status Flow** | Synchronous `/settle` | Synchronous `/settle` | Returns `settlement_pending` + `paymentId` + `retryAfterMs`; poll `GET /status/{paymentId}` | Synchronous `/settle` |
-| **Fees (as documented)** | Free (testnet) | Free tier (1,000 credits), then ~$1 / 1,000 credits; no % cut; covers gas | Documented in Circle enterprise pricing; **UNKNOWN** for public self-serve tier | Documented in CDP pricing; **UNKNOWN** for unauthenticated callers |
+| **Fees (as documented)** | Free (testnet) | Credit-based after 1,000 free credits (exact pricing/terms **UNKNOWN** until provided by owner) | Documented in Circle enterprise pricing; **UNKNOWN** for public self-serve tier | Documented in CDP pricing; **UNKNOWN** for unauthenticated callers |
 | **Regions (as documented)** | Global (testnet) | **UNKNOWN** (US-governed LLC) | Global / US-regulated | Global except sanctioned/restricted networks (unreachable from some networks) |
 | **Reorg-Risk Disclaimer** | Testnet only | Standard L2 finality | **Explicit Base/Polygon reorg risk:** post-completion reorgs transition status to `failed` (`reason=reorged`) and are **never** auto-resubmitted | Standard L2 finality |
 
@@ -31,8 +31,8 @@
 ## 3. Due-Diligence Checklist (Before Enabling Mainnet)
 
 ### PayAI Network
-- **Terms:** <https://payai.network> (`legal@payai.network`)
-- **Fees:** 1,000 free credits, then credit-based (~$1 / 1,000 credits); verify current schedule at `docs.payai.network`.
+- **Terms:** **UNKNOWN** until provided by owner (<https://payai.network>).
+- **Fees:** Credit-based after 1,000 free credits; exact pricing **UNKNOWN** until provided by owner.
 - **Uptime / Status:** Machine-readable `GET https://facilitator.payai.network/health` and `/discovery/stats` (no traditional status page documented — **UNKNOWN** SLA).
 - **Supported Regions:** **UNKNOWN** (Delaware LLC; verify regional restrictions).
 - **Data Handling:** Receives `paymentPayload` (signed authorization + payer address) and `paymentRequirements` (`payTo`, `resource`, `amount`).
