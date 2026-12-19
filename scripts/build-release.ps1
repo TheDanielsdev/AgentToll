@@ -1,0 +1,47 @@
+$ErrorActionPreference = "Stop"
+
+$Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
+Set-Location $Root
+
+$VersionLine = Select-String -Path "agenttoll-wp.php" -Pattern "Version:\s*([0-9A-Za-z.\-]+)" | Select-Object -First 1
+if (-not $VersionLine) {
+    throw "Could not determine plugin version from agenttoll-wp.php"
+}
+$Version = $VersionLine.Matches[0].Groups[1].Value
+
+$DistDir = Join-Path $Root "dist"
+$StageDir = Join-Path $DistDir "agenttoll-wp"
+$ZipPath = Join-Path $Root "agenttoll-wp-$Version.zip"
+
+if (Test-Path $DistDir) { Remove-Item -Recurse -Force $DistDir }
+if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }
+
+New-Item -ItemType Directory -Force -Path $StageDir | Out-Null
+
+$IgnorePatterns = Get-Content ".distignore" | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") }
+$IgnorePatterns += "dist"
+
+Get-ChildItem -Force $Root | ForEach-Object {
+    $name = $_.Name
+    $skip = $false
+    foreach ($pat in $IgnorePatterns) {
+        if ($name -like $pat) {
+            $skip = $true
+            break
+        }
+    }
+    if (-not $skip) {
+        Copy-Item -Recurse -Force $_.FullName (Join-Path $StageDir $name)
+    }
+}
+
+# Remove any nested ignored files (e.g., *.sqlite, *.db, .env*, node_modules)
+Get-ChildItem -Recurse -Force $StageDir | Where-Object {
+    $n = $_.Name
+    $n -like ".env*" -or $n -like "*.sqlite" -or $n -like "*.db" -or $n -eq "node_modules" -or $n -eq "payai_e2e_server.php"
+} | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
+Compress-Archive -Path $StageDir -DestinationPath $ZipPath -Force
+Remove-Item -Recurse -Force $DistDir
+
+Write-Host "Built $ZipPath"
