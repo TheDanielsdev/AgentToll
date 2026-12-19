@@ -92,6 +92,9 @@ final class AgentToll_Interceptor {
 		}
 
 		$this->defer_log( $ua, $post_id, AgentToll_Logger::STATUS_BLOCKED, $resource, $price );
+		if ( $this->is_in_flight_reason( $check['reason'] ) ) {
+			$this->send_in_flight_and_exit( $check['reason'], $t0 );
+		}
 		$this->send_402_and_exit( $resource, $price, $check['reason'], $t0 );
 	}
 
@@ -169,6 +172,21 @@ final class AgentToll_Interceptor {
 		}
 
 		$this->defer_log( $ua, $post_id, AgentToll_Logger::STATUS_BLOCKED, $resource, $price );
+
+		if ( $this->is_in_flight_reason( $check['reason'] ) ) {
+			$response = new WP_REST_Response(
+				array(
+					'error'   => 'payment_in_progress',
+					'reason'  => $check['reason'],
+					'message' => __( 'A payment with this proof is currently being settled. Retry shortly.', 'agenttoll-wp' ),
+				),
+				409
+			);
+			$response->header( 'Retry-After', '2' );
+			$response->header( 'Cache-Control', 'private, no-store' );
+			$response->header( 'Server-Timing', $this->server_timing( $t0 ) );
+			return $response;
+		}
 
 		$response = new WP_REST_Response( $this->challenge_body( $resource, $price, $check['reason'] ), 402 );
 		foreach ( $this->challenge_headers( $resource, $price, $t0 ) as $name => $value ) {
@@ -480,6 +498,30 @@ final class AgentToll_Interceptor {
 		$path  = (string) wp_parse_url( $url, PHP_URL_PATH );
 		$query = (string) wp_parse_url( $url, PHP_URL_QUERY );
 		return '' !== $query ? $path . '?' . $query : $path;
+	}
+
+	private function is_in_flight_reason( string $reason ): bool {
+		return in_array( $reason, array( 'payment_in_flight', 'payment_pending' ), true );
+	}
+
+	private function send_in_flight_and_exit( string $reason, float $t0 ): void {
+		status_header( 409 );
+		header( 'Content-Type: application/json; charset=utf-8' );
+		header( 'Retry-After: 2' );
+		header( 'Cache-Control: private, no-store' );
+		header( 'Server-Timing: ' . $this->server_timing( $t0 ) );
+		echo wp_json_encode(
+			array(
+				'error'   => 'payment_in_progress',
+				'reason'  => $reason,
+				'message' => __( 'A payment with this proof is currently being settled. Retry shortly.', 'agenttoll-wp' ),
+			),
+			JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT
+		);
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		}
+		exit;
 	}
 
 	private function send_402_and_exit( string $resource, string $price, string $reason, float $t0 ): void {

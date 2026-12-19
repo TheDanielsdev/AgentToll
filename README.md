@@ -120,6 +120,10 @@ REST variant: `python client-sdk/test_agent.py http://localhost:8080/wp-json/wp/
 
 Every 402 and paid response includes `Server-Timing: agenttoll;dur=<ms>`, measured from the start of the interceptor. The DB log write is deferred to `shutdown` (after `fastcgi_finish_request()` on PHP-FPM), so it stays off the response path. Expect well under 1 ms for human requests and low single-digit ms for the 402 path on typical hosting. Measure on your own stack.
 
+### Concurrent duplicate `PAYMENT-SIGNATURE` handling
+
+If parallel requests send the exact same `PAYMENT-SIGNATURE` for the same resource while the first request is still settling (`reserved` or `pending`), duplicates receive `HTTP 409 Conflict` with `Retry-After: 2`, `Cache-Control: private, no-store`, and **no** `PAYMENT-REQUIRED` header (preventing clients such as `@x402/fetch` from re-signing a second payment). Once settled, same-resource retries within the idempotency TTL receive `200 OK` with the original `PAYMENT-RESPONSE` receipt; different-resource reuse is rejected with `402`.
+
 ## Customisation
 
 | Need | How |

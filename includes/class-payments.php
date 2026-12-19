@@ -94,7 +94,7 @@ final class AgentToll_Payments {
 			if ( self::STATUS_PENDING === $existing->status ) {
 				return array(
 					'action' => 'conflict',
-					'reason' => 'payment_pending',
+					'reason' => hash_equals( (string) $existing->resource, $resource ) ? 'payment_pending' : 'proof_reused',
 				);
 			}
 
@@ -103,7 +103,7 @@ final class AgentToll_Payments {
 				if ( $exp > time() ) {
 					return array(
 						'action' => 'conflict',
-						'reason' => 'proof_reused',
+						'reason' => hash_equals( (string) $existing->resource, $resource ) ? 'payment_in_flight' : 'proof_reused',
 					);
 				}
 				// Expired reservation: reclaim it atomically below.
@@ -115,6 +115,24 @@ final class AgentToll_Payments {
 
 		$id = $this->reserve( $adapter, $proof_hash, $amount_atomic, $asset, $network, $resource );
 		if ( false === $id ) {
+			$raced = $this->find_by_proof_hash( $proof_hash );
+			if ( null !== $raced && hash_equals( (string) $raced->resource, $resource ) ) {
+				if ( self::STATUS_RESERVED === $raced->status || self::STATUS_PENDING === $raced->status ) {
+					return array(
+						'action' => 'conflict',
+						'reason' => 'payment_in_flight',
+					);
+				}
+				if ( self::STATUS_SETTLED === $raced->status ) {
+					$age = time() - (int) strtotime( (string) $raced->created_at . ' UTC' );
+					if ( $age <= max( 30, $idempotent_ttl ) ) {
+						return array(
+							'action' => 'idempotent',
+							'row'    => $raced,
+						);
+					}
+				}
+			}
 			return array(
 				'action' => 'conflict',
 				'reason' => 'proof_reused',

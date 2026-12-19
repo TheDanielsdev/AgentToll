@@ -764,6 +764,33 @@ assert_same( 10, $same_ok_count, 'all 10 same-resource calls served idempotently
 assert_same( 0, $diff_ok_count, 'all 5 different-resource calls rejected' );
 $GLOBALS['_wp_http_mock'] = null;
 
+// In-flight duplicate handling: active reserved/pending same-resource returns payment_in_flight / payment_pending (409 + Retry-After, no PAYMENT-REQUIRED).
+$inflight_hash = hash( 'sha256', 'x402|inflight-proof-1' );
+$inflight_acq  = $payments->acquire( 'x402', $inflight_hash, 5000, 'USDC', 'eip155:84532', 'post:1' );
+assert_same( 'reserved', $inflight_acq['action'], 'initial in-flight proof acquires reservation' );
+$inflight_dup  = $payments->acquire( 'x402', $inflight_hash, 5000, 'USDC', 'eip155:84532', 'post:1' );
+assert_same( 'conflict', $inflight_dup['action'], 'concurrent same-resource returns conflict' );
+assert_same( 'payment_in_flight', $inflight_dup['reason'], 'concurrent same-resource returns payment_in_flight' );
+$inflight_diff = $payments->acquire( 'x402', $inflight_hash, 5000, 'USDC', 'eip155:84532', 'post:2' );
+assert_same( 'proof_reused', $inflight_diff['reason'], 'different-resource with active reserved proof returns proof_reused (402)' );
+
+unset( $_SERVER['HTTP_AUTHORIZATION'], $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] );
+$_SERVER['HTTP_USER_AGENT']        = 'GPTBot/1.0';
+$_SERVER['REQUEST_METHOD']         = 'GET';
+$_SERVER['HTTP_PAYMENT_SIGNATURE'] = 'inflight-proof-1';
+$rest_409 = $interceptor->handle_rest( null, null, new WP_REST_Request( 'GET', '/wp/v2/posts/1' ) );
+assert_true( $rest_409 instanceof WP_REST_Response, 'in-flight REST duplicate returns WP_REST_Response' );
+assert_same( 409, $rest_409->status, 'in-flight REST duplicate returns HTTP 409' );
+assert_same( '2', $rest_409->headers['Retry-After'] ?? '', 'in-flight 409 sets Retry-After: 2' );
+assert_same( 'private, no-store', $rest_409->headers['Cache-Control'] ?? '', 'in-flight 409 sets Cache-Control: private, no-store' );
+assert_true( ! isset( $rest_409->headers['PAYMENT-REQUIRED'] ), 'in-flight 409 omits PAYMENT-REQUIRED' );
+unset( $_SERVER['HTTP_PAYMENT_SIGNATURE'] );
+
+$payments->mark_pending( (int) $inflight_acq['id'] );
+$pending_dup = $payments->acquire( 'x402', $inflight_hash, 5000, 'USDC', 'eip155:84532', 'post:1' );
+assert_same( 'payment_pending', $pending_dup['reason'], 'pending same-resource returns payment_pending (409)' );
+$payments->mark_failed( (int) $inflight_acq['id'] );
+
 // ---- 10. Package 2, 4, 5, 6: Presets, /supported, Circle, CDP JWT, Header/TTL/Fail-open ----
 
 // Presets & /supported capability check.

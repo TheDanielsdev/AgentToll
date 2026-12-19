@@ -129,6 +129,9 @@ const diffRes = allResponses.slice(10);
 const sameResults = await Promise.all(
   sameRes.map(async (res) => ({
     status: res.status,
+    paymentRequired: res.headers.get('PAYMENT-REQUIRED'),
+    retryAfter: res.headers.get('Retry-After'),
+    cacheControl: res.headers.get('Cache-Control'),
     receipt: res.headers.get('PAYMENT-RESPONSE') ? decodePaymentResponseHeader(res.headers.get('PAYMENT-RESPONSE')) : null,
     text: await res.text(),
   }))
@@ -148,18 +151,35 @@ for (const dr of diffResults) {
   }
 }
 
-// Invariant B: On same resource, >=1 must succeed with 200; all 200s must share ONE txHash; no 402 may leak content
+// Invariant B: On same resource, exactly 1 succeeds with 200 and 9 receive 409 in-progress (not 402) with Retry-After & no PAYMENT-REQUIRED
 const okResults = sameResults.filter((r) => r.status === 200);
-const blockedResults = sameResults.filter((r) => r.status === 402);
-if (okResults.length < 1 || okResults.length + blockedResults.length !== 10) {
+const inFlightResults = sameResults.filter((r) => r.status === 409);
+if (okResults.length !== 1 || inFlightResults.length !== 9) {
   console.error(`Unexpected same-resource statuses: ${sameResults.map((r) => r.status).join(', ')}`);
   process.exit(1);
 }
-for (const br of blockedResults) {
-  if (br.text.includes('This is the paid article body')) {
-    console.error('Blocked 402 response leaked article content!');
+for (const ir of inFlightResults) {
+  if (ir.text.includes('This is the paid article body')) {
+    console.error('In-flight 409 response leaked article content!');
     process.exit(1);
   }
+  if (ir.paymentRequired !== null) {
+    console.error('In-flight 409 response must NOT include PAYMENT-REQUIRED!');
+    process.exit(1);
+  }
+  if (!ir.retryAfter || !(ir.cacheControl || '').includes('no-store')) {
+    console.error(`In-flight 409 missing Retry-After or no-store: Retry-After=${ir.retryAfter}, Cache-Control=${ir.cacheControl}`);
+    process.exit(1);
+  }
+}
+
+// Invariant C: Retrying after settlement yields idempotent 200
+const retryAfterSettle = await fetch(TARGET_URL, {
+  headers: { 'User-Agent': 'GPTBot/1.0', 'PAYMENT-SIGNATURE': concurrentSig },
+});
+if (retryAfterSettle.status !== 200) {
+  console.error(`Expected idempotent 200 after settlement, got ${retryAfterSettle.status}`);
+  process.exit(1);
 }
 
 const txSet = new Set(okResults.map((r) => r.receipt?.transaction || r.receipt?.txHash || ''));
@@ -168,7 +188,7 @@ if (txSet.size !== 1 || txSet.has('')) {
   process.exit(1);
 }
 const cTx = Array.from(txSet)[0];
-console.log(`4) 10x same-resource concurrent -> [${okResults.length} x 200, ${blockedResults.length} x 402], 5x different-resource -> [5 x 402]`);
+console.log(`4) 10x same-resource concurrent -> [${okResults.length} x 200, ${inFlightResults.length} x 409], 5x different-resource -> [5 x 402], post-settle retry -> 200`);
 console.log(`CONCURRENT_PROOF_HASH=${concurrentProofHash}`);
 console.log(`CONCURRENT_TX_HASH=${cTx}`);
 console.log(`CONCURRENT_EXPLORER=https://sepolia.basescan.org/tx/${cTx}`);
