@@ -11,9 +11,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class AgentToll_Logger {
 
-	public const STATUS_BLOCKED = 'blocked';
-	public const STATUS_PAID    = 'paid';
-	public const MAX_ROWS       = 500;
+	public const STATUS_BLOCKED   = 'blocked';
+	public const STATUS_PAID      = 'paid';
+	public const STATUS_SETTLED   = 'settled';
+	public const STATUS_MONITORED = 'monitored';
+	public const MAX_ROWS         = 500;
 
 	public static function table(): string {
 		global $wpdb;
@@ -33,13 +35,16 @@ final class AgentToll_Logger {
 				created_at DATETIME NOT NULL,
 				user_agent VARCHAR(255) NOT NULL DEFAULT '',
 				post_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+				resource VARCHAR(64) NOT NULL DEFAULT '',
+				amount VARCHAR(24) NOT NULL DEFAULT '',
+				tx_hash VARCHAR(128) NOT NULL DEFAULT '',
 				status VARCHAR(16) NOT NULL DEFAULT '',
 				PRIMARY KEY  (id)
 			) {$charset};"
 		);
 	}
 
-	public function log( string $user_agent, int $post_id, string $status ): void {
+	public function log( string $user_agent, int $post_id, string $status, string $resource = '', string $amount = '', string $tx_hash = '' ): void {
 		global $wpdb;
 
 		$wpdb->insert(
@@ -48,9 +53,12 @@ final class AgentToll_Logger {
 				'created_at' => gmdate( 'Y-m-d H:i:s' ),
 				'user_agent' => substr( $user_agent, 0, 255 ),
 				'post_id'    => max( 0, $post_id ),
+				'resource'   => substr( $resource, 0, 64 ),
+				'amount'     => substr( $amount, 0, 24 ),
+				'tx_hash'    => substr( $tx_hash, 0, 128 ),
 				'status'     => $status,
 			),
-			array( '%s', '%s', '%d', '%s' )
+			array( '%s', '%s', '%d', '%s', '%s', '%s', '%s' )
 		);
 
 		// Cheap probabilistic pruning keeps the table bounded without cron.
@@ -79,8 +87,10 @@ final class AgentToll_Logger {
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name is internal.
 		$rows   = $wpdb->get_results( "SELECT status, COUNT(*) AS n FROM {$table} GROUP BY status" );
 		$counts = array(
-			'blocked' => 0,
-			'paid'    => 0,
+			'blocked'   => 0,
+			'paid'      => 0,
+			'settled'   => 0,
+			'monitored' => 0,
 		);
 		foreach ( (array) $rows as $row ) {
 			if ( isset( $counts[ $row->status ] ) ) {
