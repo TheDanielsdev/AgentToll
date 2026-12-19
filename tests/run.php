@@ -1,6 +1,6 @@
 <?php
 /**
- * Comprehensive unit & integration test suite for AgentToll WP (no WP DB required).
+ * Comprehensive unit & integration test suite for AgentToll (no WP DB required).
  * Covers all current (v0.1) and new (v0.2) features across Settings, Settlement Adapters,
  * Payment Verifier, Interceptor, Logger, Admin, and WP-CLI.
  *
@@ -13,7 +13,7 @@ namespace {
 
 define( 'ABSPATH', __DIR__ . '/../' );
 define( 'AGENTTOLL_VERSION', '0.2.0' );
-define( 'AGENTTOLL_FILE', __DIR__ . '/../agenttoll-wp.php' );
+define( 'AGENTTOLL_FILE', __DIR__ . '/../agenttoll.php' );
 define( 'WP_CLI', true );
 
 // ---- Minimal WordPress + WP-CLI shims ---------------------------------------

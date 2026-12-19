@@ -3,15 +3,15 @@ $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 Set-Location $Root
 
-$VersionLine = Select-String -Path "agenttoll-wp.php" -Pattern "Version:\s*([0-9A-Za-z.\-]+)" | Select-Object -First 1
+$VersionLine = Select-String -Path "agenttoll.php" -Pattern "Version:\s*([0-9A-Za-z.\-]+)" | Select-Object -First 1
 if (-not $VersionLine) {
-    throw "Could not determine plugin version from agenttoll-wp.php"
+    throw "Could not determine plugin version from agenttoll.php"
 }
 $Version = $VersionLine.Matches[0].Groups[1].Value
 
 $DistDir = Join-Path $Root "dist"
-$StageDir = Join-Path $DistDir "agenttoll-wp"
-$ZipPath = Join-Path $Root "agenttoll-wp-$Version.zip"
+$StageDir = Join-Path $DistDir "agenttoll"
+$ZipPath = Join-Path $Root "agenttoll-$Version.zip"
 
 if (Test-Path $DistDir) { Remove-Item -Recurse -Force $DistDir }
 if (Test-Path $ZipPath) { Remove-Item -Force $ZipPath }

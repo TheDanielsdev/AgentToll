@@ -1,4 +1,4 @@
-# AgentToll WP — Production-Readiness Audit (v0.3.0-beta)
+# AgentToll â€” Production-Readiness Audit (v0.3.0-beta)
 
 **Verdict: `PRODUCTION READY FOR TESTNET BETA: YES` / `PRODUCTION READY FOR MAINNET: NO (locked behind AGENTTOLL_ENABLE_MAINNET until 0.9.0)`**
 

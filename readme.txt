@@ -1,4 +1,4 @@
-=== AgentToll WP ===
+=== AgentToll ===
 Contributors: agenttoll
 Tags: ai, crawler, http-402, x402, micropayments, llms-txt
 Requires at least: 6.0
@@ -12,7 +12,7 @@ HTTP 402 micropayment middleware for WordPress. Detects AI crawlers, answers wit
 
 == Description ==
 
-AgentToll WP lets WordPress publishers monitor and meter AI crawler traffic using open standards (`HTTP 402 Payment Required`, `x402 v2`, and `llms.txt`).
+AgentToll lets WordPress publishers monitor and meter AI crawler traffic using open standards (`HTTP 402 Payment Required`, `x402 v2`, and `llms.txt`).
 
 * Fresh installs default to **Monitor-only** mode (logs AI crawlers without returning `402`).
 * Supports **x402 v2** (`PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`) with configurable facilitator presets.
@@ -20,12 +20,12 @@ AgentToll WP lets WordPress publishers monitor and meter AI crawler traffic usin
 
 == External Services ==
 
-When **Enforce** mode is enabled, AgentToll WP transmits payment authorization payloads (`PAYMENT-SIGNATURE`), `payTo` address, `resource` identifier, and `amount` to the external x402 facilitator you select in **Settings -> AgentToll WP**:
+When **Enforce** mode is enabled, AgentToll transmits payment authorization payloads (`PAYMENT-SIGNATURE`), `payTo` address, `resource` identifier, and `amount` to the external x402 facilitator you select in **Settings -> AgentToll**:
 
-* **x402.org (Testnet only):** `https://x402.org/facilitator` — <https://x402.org> (Terms / Privacy: <https://x402.org>)
-* **PayAI Network:** `https://facilitator.payai.network` — <https://payai.network> (Terms / Privacy: <https://payai.network>, `legal@payai.network`)
-* **Circle Facilitator Service:** `https://api.circle.com/v1/facilitator/x402` — Terms: <https://www.circle.com/legal/terms>, Privacy: <https://www.circle.com/legal/privacy-policy>
-* **Coinbase CDP:** `https://api.cdp.coinbase.com/platform/v2/x402` — Terms: <https://www.coinbase.com/legal/cloud/terms-of-service>, Privacy: <https://www.coinbase.com/legal/privacy>
+* **x402.org (Testnet only):** `https://x402.org/facilitator` â€” <https://x402.org> (Terms / Privacy: <https://x402.org>)
+* **PayAI Network:** `https://facilitator.payai.network` â€” <https://payai.network> (Terms / Privacy: <https://payai.network>, `legal@payai.network`)
+* **Circle Facilitator Service:** `https://api.circle.com/v1/facilitator/x402` â€” Terms: <https://www.circle.com/legal/terms>, Privacy: <https://www.circle.com/legal/privacy-policy>
+* **Coinbase CDP:** `https://api.cdp.coinbase.com/platform/v2/x402` â€” Terms: <https://www.coinbase.com/legal/cloud/terms-of-service>, Privacy: <https://www.coinbase.com/legal/privacy>
 * **Custom URL:** Any HTTPS facilitator URL you explicitly configure.
 
 Raw `PAYMENT-SIGNATURE` payloads, API keys, and JWTs are never stored in the database or logged.

@@ -1,6 +1,6 @@
 # Mainnet Facilitator Research & Due-Diligence
 
-> **Policy:** Mainnet stays **LOCKED** behind `AGENTTOLL_ENABLE_MAINNET` in `wp-config.php` until `0.9.0`. AgentToll WP never stores private keys—only the public `payTo` address.
+> **Policy:** Mainnet stays **LOCKED** behind `AGENTTOLL_ENABLE_MAINNET` in `wp-config.php` until `0.9.0`. AgentToll never stores private keysâ€”only the public `payTo` address.
 
 ---
 
@@ -33,7 +33,7 @@
 ### PayAI Network
 - **Terms:** **UNKNOWN** until provided by owner (<https://payai.network>).
 - **Fees:** Credit-based after 1,000 free credits; exact pricing **UNKNOWN** until provided by owner.
-- **Uptime / Status:** Machine-readable `GET https://facilitator.payai.network/health` and `/discovery/stats` (no traditional status page documented — **UNKNOWN** SLA).
+- **Uptime / Status:** Machine-readable `GET https://facilitator.payai.network/health` and `/discovery/stats` (no traditional status page documented â€” **UNKNOWN** SLA).
 - **Supported Regions:** **UNKNOWN** (Delaware LLC; verify regional restrictions).
 - **Data Handling:** Receives `paymentPayload` (signed authorization + payer address) and `paymentRequirements` (`payTo`, `resource`, `amount`).
 - **Settlement Failure Reporting:** Synchronous HTTP error / `errorReason` in `/settle` response.

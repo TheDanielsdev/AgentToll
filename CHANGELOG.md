@@ -1,9 +1,11 @@
 # Changelog
 
-All notable changes to AgentToll WP are documented in this file.
+All notable changes to AgentToll are documented in this file.
 
 ## [0.3.0-beta] — Testnet Beta
 ### Security & P0 Fixes
+- **Plugin rename (`AgentToll`, slug `agenttoll`):** Renamed from "AgentToll WP" (`agenttoll-wp`) to **AgentToll** (`agenttoll`, main file `agenttoll.php`, text domain `agenttoll`) to comply with WordPress.org plugin-naming guidelines; no existing install base (`v0.2.0` was published only on GitHub). Internal `AgentToll_` / `agenttoll_` prefixes and database tables are unchanged.
+- **In-flight duplicate handling:** Concurrent `PAYMENT-SIGNATURE` requests for an already `reserved` or `pending` payment return `409 Conflict` with `Retry-After: 2`, `Cache-Control: private, no-store`, and no `PAYMENT-REQUIRED` header.
 - **Monitor-only default:** Fresh installs default to `mode = 'monitor'` (logs AI crawlers without returning `402` or minting tokens) until a real adapter is configured and switched to `enforce`.
 - **Dev-only mock:** `AgentToll_Mock_Adapter` is no longer registered or selectable in production; it requires both `WP_DEBUG` and `AGENTTOLL_ALLOW_MOCK` to be `true`, with persistent admin notices in `monitor` or `mock` mode.
 - **Anti-replay proof store:** Enforced one verified payment -> one token (`409 agenttoll_proof_reused` on proof replay).

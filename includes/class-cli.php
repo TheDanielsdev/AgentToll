@@ -1,6 +1,6 @@
 <?php
 /**
- * WP-CLI commands for AgentToll WP.
+ * WP-CLI commands for AgentToll.
  *
  * @package AgentToll_WP
  */
@@ -14,7 +14,7 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI ) {
 }
 
 /**
- * Manage AgentToll WP settings, keys, and crawler logs.
+ * Manage AgentToll settings, keys, and crawler logs.
  */
 final class AgentToll_CLI {
 
@@ -23,7 +23,7 @@ final class AgentToll_CLI {
 	}
 
 	/**
-	 * Show current AgentToll WP status, active adapter, and log counts.
+	 * Show current AgentToll status, active adapter, and log counts.
 	 *
 	 * ## EXAMPLES
 	 *

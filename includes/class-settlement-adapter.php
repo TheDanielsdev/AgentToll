@@ -70,7 +70,7 @@ final class AgentToll_Mock_Adapter implements AgentToll_Settlement_Adapter {
 	}
 
 	public function label(): string {
-		return __( 'Mock (dev / protocol testing only)', 'agenttoll-wp' );
+		return __( 'Mock (dev / protocol testing only)', 'agenttoll' );
 	}
 
 	public function challenge_data( string $resource, string $price, string $currency ): array {
@@ -105,7 +105,7 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	}
 
 	public function label(): string {
-		return __( 'x402 (USDC / EVM Facilitator)', 'agenttoll-wp' );
+		return __( 'x402 (USDC / EVM Facilitator)', 'agenttoll' );
 	}
 
 	public function last_receipt(): ?array {
@@ -577,7 +577,7 @@ final class AgentToll_L402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	}
 
 	public function label(): string {
-		return __( 'L402 (Lightning Network — Experimental)', 'agenttoll-wp' );
+		return __( 'L402 (Lightning Network â€” Experimental)', 'agenttoll' );
 	}
 
 	public function last_receipt(): ?array {

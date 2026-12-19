@@ -1,7 +1,7 @@
 <?php
 /**
- * Plugin Name:       AgentToll WP
- * Plugin URI:        https://github.com/your-username/agenttoll-wp
+ * Plugin Name:       AgentToll
+ * Plugin URI:        https://github.com/TheDanielsdev/AgentToll
  * Description:       HTTP 402 micropayment middleware for WordPress. Detects AI crawlers, blocks free scraping, and requires a payment token before serving post content.
  * Version:           0.3.0-beta
  * Requires at least: 6.0
@@ -9,9 +9,9 @@
  * Author:            AgentToll contributors
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       agenttoll-wp
+ * Text Domain:       agenttoll
  *
- * @package AgentToll_WP
+ * @package AgentToll
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -28,7 +28,7 @@ if ( PHP_VERSION_ID < 80100 ) {
 		'admin_notices',
 		static function () {
 			echo '<div class="notice notice-error"><p>'
-				. esc_html__( 'AgentToll WP requires PHP 8.1 or newer.', 'agenttoll-wp' )
+				. esc_html__( 'AgentToll requires PHP 8.1 or newer.', 'agenttoll' )
 				. '</p></div>';
 		}
 	);

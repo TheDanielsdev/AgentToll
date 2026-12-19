@@ -1,8 +1,8 @@
-# AgentToll WP
+# AgentToll
 
 **HTTP 402 micropayment middleware for WordPress.** Detects AI crawlers, blocks free scraping, and requires a payment token before serving post content, using open web standards (`HTTP 402 Payment Required` + `llms.txt`) instead of proprietary middlemen.
 
-> **Status: v0.3.0-beta — Testnet Beta (x402-first).** Fresh installs default to **Monitor-only** mode (logs AI crawlers, no `402` challenges) until you configure **x402** (Base / EVM USDC) and switch to **Enforce**. The `mock` adapter is disabled in production and only available when both `WP_DEBUG` and `AGENTTOLL_ALLOW_MOCK` are `true`. See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) and [Limitations](#limitations-read-before-deploying).
+> **Status: v0.3.0-beta â€” Testnet Beta (x402-first).** Fresh installs default to **Monitor-only** mode (logs AI crawlers, no `402` challenges) until you configure **x402** (Base / EVM USDC) and switch to **Enforce**. The `mock` adapter is disabled in production and only available when both `WP_DEBUG` and `AGENTTOLL_ALLOW_MOCK` are `true`. See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) and [Limitations](#limitations-read-before-deploying).
 
 - License: GPL-2.0-or-later
 - Requires: WordPress 6.0+, PHP 8.1+
@@ -11,15 +11,15 @@
 
 ```
 AI agent                          WordPress + AgentToll
-   │  GET /post  (UA: GPTBot)              │
-   │ ────────────────────────────────────► │  UA on blocklist, no token
-   │ ◄──────────────────────────────────── │  402 + X-Payment-* headers + JSON terms
-   │  POST /wp-json/agenttoll/v1/verify    │
-   │ ────────────────────────────────────► │  (mock) settle, sign HMAC token
-   │ ◄──────────────────────────────────── │  { token, expires_in }
-   │  GET /post  Authorization: Bearer …   │
-   │ ────────────────────────────────────► │  verify HMAC (no DB), log, serve post
-   │ ◄──────────────────────────────────── │  200 + content
+   â”‚  GET /post  (UA: GPTBot)              â”‚
+   â”‚ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â–º â”‚  UA on blocklist, no token
+   â”‚ â—„â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ â”‚  402 + X-Payment-* headers + JSON terms
+   â”‚  POST /wp-json/agenttoll/v1/verify    â”‚
+   â”‚ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â–º â”‚  (mock) settle, sign HMAC token
+   â”‚ â—„â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ â”‚  { token, expires_in }
+   â”‚  GET /post  Authorization: Bearer â€¦   â”‚
+   â”‚ â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â–º â”‚  verify HMAC (no DB), log, serve post
+   â”‚ â—„â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ â”‚  200 + content
 ```
 
 Humans and non-listed bots (Googlebot, Bingbot) exit the interceptor after a header read and a short string scan.
@@ -42,7 +42,7 @@ The JSON body carries licensing terms, price, and payment instructions.
 ### Token (stateless HMAC-SHA256)
 
 `base64url(claims) . base64url(HMAC_SHA256(payload, secret))`. Claims: `v, iss, iat, exp, res, amt, cur, jti`.
-Verification checks signature (constant-time), expiry, **resource binding** (a token for post 5 won't unlock post 6) and **amount ≥ current price**. No database or network call is involved.
+Verification checks signature (constant-time), expiry, **resource binding** (a token for post 5 won't unlock post 6) and **amount â‰¥ current price**. No database or network call is involved.
 
 ### What is covered
 
@@ -57,35 +57,35 @@ A paid REST *collection* request costs one default price per request (token reso
 ## Repository layout
 
 ```
-agenttoll-wp/
-├── agenttoll-wp.php               # Plugin header, bootstrap, activation
-├── uninstall.php                  # Removes option + log table
-├── LICENSE                        # GPL-2.0-or-later full text
-├── includes/
-│   ├── class-settings.php         # Option access, pricing, exemptions, REST base map
-│   ├── class-settlement-adapter.php # Pluggable adapters (mock, x402, L402) + registry
-│   ├── class-interceptor.php      # Crawler detection + HTTP 402 handler + /llms.txt
-│   ├── class-payment-verifier.php # HMAC token issue/verify + rate-limited /verify
-│   ├── class-logger.php           # Capped custom-table log (max 500 rows)
-│   ├── class-admin.php            # Settings > AgentToll WP, meta box, CSV export
-│   └── class-cli.php              # WP-CLI commands (status, logs, rotate-key)
-├── tests/
-│   └── run.php                    # Standalone PHP unit & integration test suite
-├── client-sdk/
-│   ├── test_agent.py              # 3-step AI agent simulator
-│   └── requirements.txt
-├── docker-compose.yml             # WordPress + MySQL + WP-CLI test stack
-├── .gitignore
-└── README.md
+agenttoll/
+â”œâ”€â”€ agenttoll.php               # Plugin header, bootstrap, activation
+â”œâ”€â”€ uninstall.php                  # Removes option + log table
+â”œâ”€â”€ LICENSE                        # GPL-2.0-or-later full text
+â”œâ”€â”€ includes/
+â”‚   â”œâ”€â”€ class-settings.php         # Option access, pricing, exemptions, REST base map
+â”‚   â”œâ”€â”€ class-settlement-adapter.php # Pluggable adapters (mock, x402, L402) + registry
+â”‚   â”œâ”€â”€ class-interceptor.php      # Crawler detection + HTTP 402 handler + /llms.txt
+â”‚   â”œâ”€â”€ class-payment-verifier.php # HMAC token issue/verify + rate-limited /verify
+â”‚   â”œâ”€â”€ class-logger.php           # Capped custom-table log (max 500 rows)
+â”‚   â”œâ”€â”€ class-admin.php            # Settings > AgentToll, meta box, CSV export
+â”‚   â””â”€â”€ class-cli.php              # WP-CLI commands (status, logs, rotate-key)
+â”œâ”€â”€ tests/
+â”‚   â””â”€â”€ run.php                    # Standalone PHP unit & integration test suite
+â”œâ”€â”€ client-sdk/
+â”‚   â”œâ”€â”€ test_agent.py              # 3-step AI agent simulator
+â”‚   â””â”€â”€ requirements.txt
+â”œâ”€â”€ docker-compose.yml             # WordPress + MySQL + WP-CLI test stack
+â”œâ”€â”€ .gitignore
+â””â”€â”€ README.md
 ```
 
 ## Quick start: LocalWP
 
 1. Create a site in LocalWP (PHP 8.1+).
-2. Put this folder at `…/app/public/wp-content/plugins/agenttoll-wp/` (or symlink it).
-3. WP Admin → **Plugins** → activate **AgentToll WP**.
-4. **Settings → Permalinks** → choose **Post name** (so `/wp-json/...` and the `Authorization` header pass through cleanly).
-5. Publish a post, then **Settings → AgentToll WP** to review the defaults.
+2. Put this folder at `â€¦/app/public/wp-content/plugins/agenttoll/` (or symlink it).
+3. WP Admin â†’ **Plugins** â†’ activate **AgentToll**.
+4. **Settings â†’ Permalinks** â†’ choose **Post name** (so `/wp-json/...` and the `Authorization` header pass through cleanly).
+5. Publish a post, then **Settings â†’ AgentToll** to review the defaults.
 6. Test:
 
 ```bash
@@ -105,14 +105,14 @@ docker compose run --rm wpcli core install --url=http://localhost:8080 \
   --title="AgentToll Test" --admin_user=admin --admin_password=admin \
   --admin_email=admin@example.com --skip-email
 docker compose run --rm wpcli rewrite structure '/%postname%/' --hard
-docker compose run --rm wpcli plugin activate agenttoll-wp
+docker compose run --rm wpcli plugin activate agenttoll
 docker compose run --rm wpcli post create --post_title="Hello AI" \
   --post_content="This is the paid article body." --post_status=publish
 
 python client-sdk/test_agent.py http://localhost:8080/hello-ai/
 ```
 
-Admin UI: <http://localhost:8080/wp-admin> (`admin` / `admin`) → Settings → AgentToll WP.
+Admin UI: <http://localhost:8080/wp-admin> (`admin` / `admin`) â†’ Settings â†’ AgentToll.
 
 REST variant: `python client-sdk/test_agent.py http://localhost:8080/wp-json/wp/v2/posts/1 --ua ClaudeBot/1.0`
 

@@ -178,7 +178,7 @@ final class AgentToll_Interceptor {
 				array(
 					'error'   => 'payment_in_progress',
 					'reason'  => $check['reason'],
-					'message' => __( 'A payment with this proof is currently being settled. Retry shortly.', 'agenttoll-wp' ),
+					'message' => __( 'A payment with this proof is currently being settled. Retry shortly.', 'agenttoll' ),
 				),
 				409
 			);
@@ -514,7 +514,7 @@ final class AgentToll_Interceptor {
 			array(
 				'error'   => 'payment_in_progress',
 				'reason'  => $reason,
-				'message' => __( 'A payment with this proof is currently being settled. Retry shortly.', 'agenttoll-wp' ),
+				'message' => __( 'A payment with this proof is currently being settled. Retry shortly.', 'agenttoll' ),
 			),
 			JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT
 		);
