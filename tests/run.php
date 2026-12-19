@@ -736,6 +736,34 @@ assert_same( '0xreconciled', $reconciled_row->tx_hash ?? '', 'reconciled row sto
 $GLOBALS['_wp_http_mock'] = null;
 remove_all_filters_shim( 'agenttoll_x402_facilitator_headers' );
 
+// /settle call-count invariant: 10 same-resource + 5 different-resource calls with same proof -> /settle called AT MOST ONCE.
+$settle_call_count        = 0;
+$GLOBALS['_wp_http_mock'] = static function ( string $url ) use ( &$settle_call_count ) {
+	if ( str_ends_with( $url, '/verify' ) ) {
+		return array( 'response' => array( 'code' => 200 ), 'body' => '{"isValid":true}' );
+	}
+	$settle_call_count++;
+	return array( 'response' => array( 'code' => 200 ), 'body' => '{"success":true,"transaction":"0xsettleonce"}' );
+};
+$same_ok_count = 0;
+for ( $i = 0; $i < 10; $i++ ) {
+	$r = $verifier->verify_direct_payment( 'post:1', '0.02', 'invariant-proof-1', 'PAYMENT-SIGNATURE' );
+	if ( $r['ok'] ) {
+		$same_ok_count++;
+	}
+}
+$diff_ok_count = 0;
+for ( $i = 0; $i < 5; $i++ ) {
+	$r = $verifier->verify_direct_payment( 'post:2', '0.005', 'invariant-proof-1', 'PAYMENT-SIGNATURE' );
+	if ( $r['ok'] ) {
+		$diff_ok_count++;
+	}
+}
+assert_same( 1, $settle_call_count, '/settle called at most once across 10 same + 5 diff calls' );
+assert_same( 10, $same_ok_count, 'all 10 same-resource calls served idempotently' );
+assert_same( 0, $diff_ok_count, 'all 5 different-resource calls rejected' );
+$GLOBALS['_wp_http_mock'] = null;
+
 // ---- 10. Package 2, 4, 5, 6: Presets, /supported, Circle, CDP JWT, Header/TTL/Fail-open ----
 
 // Presets & /supported capability check.

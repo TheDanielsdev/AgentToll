@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -6,6 +7,7 @@ import { ExactEvmScheme } from '@x402/evm/exact/client';
 import { decodePaymentRequiredHeader, decodePaymentResponseHeader, encodePaymentSignatureHeader } from '@x402/core/http';
 
 const TARGET_URL = process.env.E2E_URL || 'http://localhost:8080/hello-ai/';
+const SECOND_URL = process.env.E2E_SECOND_URL || 'http://localhost:8080/hello-ai-two/';
 const ENV_PATH = path.resolve(process.cwd(), '.env.test');
 
 if (!fs.existsSync(ENV_PATH)) {
@@ -23,6 +25,7 @@ if (!keyMatch) {
 const account = privateKeyToAccount(keyMatch[1]);
 console.log(`Agent public address: ${account.address}`);
 console.log(`Target URL: ${TARGET_URL}`);
+console.log(`Second URL: ${SECOND_URL}`);
 
 // 1. Probe initial 402 challenge directly to assert PAYMENT-REQUIRED header
 const r1 = await fetch(TARGET_URL, { headers: { 'User-Agent': 'GPTBot/1.0' } });
@@ -99,7 +102,8 @@ console.log(`3) Same-resource retry -> HTTP ${r3.status} (idempotent re-delivery
 console.log(`TX_HASH=${txHash}`);
 console.log(`EXPLORER=https://sepolia.basescan.org/tx/${txHash}`);
 
-// 4. Concurrency test: two simultaneous identical PAYMENT-SIGNATURE requests -> exactly one 200 and one 402
+// 4. Concurrency test: 10 simultaneous identical PAYMENT-SIGNATURE requests on TARGET_URL
+//    AND 5 simultaneous requests on SECOND_URL with the SAME proof.
 const r402 = await fetch(TARGET_URL, { headers: { 'User-Agent': 'GPTBot/1.0' } });
 const reqDecoded = decodePaymentRequiredHeader(r402.headers.get('PAYMENT-REQUIRED'));
 const scheme = new ExactEvmScheme(account);
@@ -109,32 +113,62 @@ const concurrentSig = encodePaymentSignatureHeader({
   accepted: reqDecoded.accepts[0],
   resource: reqDecoded.resource,
 });
+const concurrentProofHash = crypto.createHash('sha256').update(`x402|${concurrentSig}`).digest('hex');
 
-const [c1, c2] = await Promise.all([
-  fetch(TARGET_URL, { headers: { 'User-Agent': 'GPTBot/1.0', 'PAYMENT-SIGNATURE': concurrentSig } }),
-  fetch(TARGET_URL, { headers: { 'User-Agent': 'GPTBot/1.0', 'PAYMENT-SIGNATURE': concurrentSig } }),
-]);
-const statuses = [c1.status, c2.status].sort((a, b) => a - b);
-let cTx = '';
-if (statuses[0] === 200 && statuses[1] === 402) {
-  const winner = c1.status === 200 ? c1 : c2;
-  const cReceipt = decodePaymentResponseHeader(winner.headers.get('PAYMENT-RESPONSE'));
-  cTx = cReceipt.transaction || cReceipt.txHash || '';
-  console.log(`4) Concurrent identical PAYMENT-SIGNATURE -> statuses [${c1.status}, ${c2.status}] (1 settled, 1 rejected)`);
-} else if (statuses[0] === 200 && statuses[1] === 200) {
-  const rA = decodePaymentResponseHeader(c1.headers.get('PAYMENT-RESPONSE'));
-  const rB = decodePaymentResponseHeader(c2.headers.get('PAYMENT-RESPONSE'));
-  const txA = rA.transaction || rA.txHash || '';
-  const txB = rB.transaction || rB.txHash || '';
-  if (!txA || txA !== txB) {
-    console.error(`Concurrency test FAILED: double settlement (${txA} vs ${txB})`);
+const sameReqs = Array.from({ length: 10 }, () =>
+  fetch(TARGET_URL, { headers: { 'User-Agent': 'GPTBot/1.0', 'PAYMENT-SIGNATURE': concurrentSig } })
+);
+const diffReqs = Array.from({ length: 5 }, () =>
+  fetch(SECOND_URL, { headers: { 'User-Agent': 'GPTBot/1.0', 'PAYMENT-SIGNATURE': concurrentSig } })
+);
+
+const allResponses = await Promise.all([...sameReqs, ...diffReqs]);
+const sameRes = allResponses.slice(0, 10);
+const diffRes = allResponses.slice(10);
+
+const sameResults = await Promise.all(
+  sameRes.map(async (res) => ({
+    status: res.status,
+    receipt: res.headers.get('PAYMENT-RESPONSE') ? decodePaymentResponseHeader(res.headers.get('PAYMENT-RESPONSE')) : null,
+    text: await res.text(),
+  }))
+);
+const diffResults = await Promise.all(
+  diffRes.map(async (res) => ({
+    status: res.status,
+    text: await res.text(),
+  }))
+);
+
+// Invariant A: All 5 different-resource requests MUST be rejected (402) and never contain paid body
+for (const dr of diffResults) {
+  if (dr.status !== 402 || dr.text.includes('second paid article body')) {
+    console.error(`Different-resource reuse was NOT rejected properly: status=${dr.status}`);
     process.exit(1);
   }
-  cTx = txA;
-  console.log(`4) Concurrent identical PAYMENT-SIGNATURE -> statuses [200, 200] with identical tx=${cTx} (1 settled, 1 idempotent re-delivery)`);
-} else {
-  console.error(`Concurrency test FAILED: unexpected statuses [${statuses.join(', ')}]`);
+}
+
+// Invariant B: On same resource, >=1 must succeed with 200; all 200s must share ONE txHash; no 402 may leak content
+const okResults = sameResults.filter((r) => r.status === 200);
+const blockedResults = sameResults.filter((r) => r.status === 402);
+if (okResults.length < 1 || okResults.length + blockedResults.length !== 10) {
+  console.error(`Unexpected same-resource statuses: ${sameResults.map((r) => r.status).join(', ')}`);
   process.exit(1);
 }
+for (const br of blockedResults) {
+  if (br.text.includes('This is the paid article body')) {
+    console.error('Blocked 402 response leaked article content!');
+    process.exit(1);
+  }
+}
+
+const txSet = new Set(okResults.map((r) => r.receipt?.transaction || r.receipt?.txHash || ''));
+if (txSet.size !== 1 || txSet.has('')) {
+  console.error(`Double settlement or missing txHash detected: ${Array.from(txSet).join(', ')}`);
+  process.exit(1);
+}
+const cTx = Array.from(txSet)[0];
+console.log(`4) 10x same-resource concurrent -> [${okResults.length} x 200, ${blockedResults.length} x 402], 5x different-resource -> [5 x 402]`);
+console.log(`CONCURRENT_PROOF_HASH=${concurrentProofHash}`);
 console.log(`CONCURRENT_TX_HASH=${cTx}`);
 console.log(`CONCURRENT_EXPLORER=https://sepolia.basescan.org/tx/${cTx}`);
