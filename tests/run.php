@@ -239,6 +239,7 @@ function home_url( string $path = '' ): string { return 'https://example.test' .
 function rest_url( string $path = '' ): string { return 'https://example.test/wp-json/' . ltrim( $path, '/' ); }
 function get_bloginfo( string $show = '' ): string { return 'name' === $show ? 'Test Blog' : 'Just another site'; }
 function wp_parse_url( string $url, int $component = -1 ) { return parse_url( $url, $component ); }
+function wp_rand( int $min = 0, int $max = 0 ): int { return random_int( $min, $max ); }
 function untrailingslashit( string $str ): string { return rtrim( $str, '/\\' ); }
 function is_wp_error( $thing ): bool { return $thing instanceof WP_Error; }
 function plugin_basename( string $file ): string { return basename( $file ); }
