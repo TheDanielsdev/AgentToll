@@ -1,0 +1,40 @@
+=== AgentToll WP ===
+Contributors: agenttoll
+Tags: ai, crawler, http-402, x402, micropayments, llms-txt
+Requires at least: 6.0
+Tested up to: 6.7
+Requires PHP: 8.1
+Stable tag: 0.3.0-beta
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+HTTP 402 micropayment middleware for WordPress. Detects AI crawlers, answers with HTTP 402 Payment Required, and serves posts after verified x402 payment.
+
+== Description ==
+
+AgentToll WP lets WordPress publishers monitor and meter AI crawler traffic using open standards (`HTTP 402 Payment Required`, `x402 v2`, and `llms.txt`).
+
+* Fresh installs default to **Monitor-only** mode (logs AI crawlers without returning `402`).
+* Supports **x402 v2** (`PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`) with configurable facilitator presets.
+* Human readers, logged-in users, WP-CLI, cron, AJAX, and traditional search indexers (`Googlebot`, `Bingbot`) pass through untouched.
+
+== External Services ==
+
+When **Enforce** mode is enabled, AgentToll WP transmits payment authorization payloads (`PAYMENT-SIGNATURE`), `payTo` address, `resource` identifier, and `amount` to the external x402 facilitator you select in **Settings -> AgentToll WP**:
+
+* **x402.org (Testnet only):** `https://x402.org/facilitator` — <https://x402.org> (Terms / Privacy: <https://x402.org>)
+* **PayAI Network:** `https://facilitator.payai.network` — <https://payai.network> (Terms / Privacy: <https://payai.network>, `legal@payai.network`)
+* **Circle Facilitator Service:** `https://api.circle.com/v1/facilitator/x402` — Terms: <https://www.circle.com/legal/terms>, Privacy: <https://www.circle.com/legal/privacy-policy>
+* **Coinbase CDP:** `https://api.cdp.coinbase.com/platform/v2/x402` — Terms: <https://www.coinbase.com/legal/cloud/terms-of-service>, Privacy: <https://www.coinbase.com/legal/privacy>
+* **Custom URL:** Any HTTPS facilitator URL you explicitly configure.
+
+Raw `PAYMENT-SIGNATURE` payloads, API keys, and JWTs are never stored in the database or logged.
+
+== Changelog ==
+
+= 0.3.0-beta =
+* Monitor-only default on fresh installs; dev-only `mock` adapter gating; hard mainnet lock (`AGENTTOLL_ENABLE_MAINNET`).
+* Full x402 v2 direct header flow (`PAYMENT-REQUIRED`, `PAYMENT-SIGNATURE`, `PAYMENT-RESPONSE`) and facilitator `/verify` + `/settle`.
+* Dedicated `{prefix}agenttoll_payments` ledger with atomic reserve-before-settle, idempotent same-resource re-delivery, and WP-Cron pending reconciliation.
+* Facilitator presets (`x402.org`, `PayAI`, `Circle`, `Coinbase CDP`, `Custom URL`) with `/supported` capability verification.
+* L402 gated as experimental behind `AGENTTOLL_EXPERIMENTAL`.

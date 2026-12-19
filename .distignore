@@ -1,0 +1,10 @@
+.git
+.gitignore
+.env.test
+docker-compose.yml
+client-sdk
+tests
+website
+screenshots
+PRODUCTION_READINESS.md
+RELEASE_PLAN.md

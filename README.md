@@ -2,7 +2,7 @@
 
 **HTTP 402 micropayment middleware for WordPress.** Detects AI crawlers, blocks free scraping, and requires a payment token before serving post content, using open web standards (`HTTP 402 Payment Required` + `llms.txt`) instead of proprietary middlemen.
 
-> **Status: v0.1 MVP / protocol proof-of-concept.** Settlement is a **mock**: the verify endpoint hands out signed tokens to anyone who asks. It proves the flow, headers, token format and latency budget. It does not collect money yet. See [Limitations](#limitations-read-before-deploying).
+> **Status: v0.3.0-beta — Testnet Beta (x402-first).** Fresh installs default to **Monitor-only** mode (logs AI crawlers, no `402` challenges) until you configure **x402** (Base / EVM USDC) and switch to **Enforce**. The `mock` adapter is disabled in production and only available when both `WP_DEBUG` and `AGENTTOLL_ALLOW_MOCK` are `true`. See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) and [Limitations](#limitations-read-before-deploying).
 
 - License: GPL-2.0-or-later
 - Requires: WordPress 6.0+, PHP 8.1+
@@ -60,12 +60,17 @@ A paid REST *collection* request costs one default price per request (token reso
 agenttoll-wp/
 ├── agenttoll-wp.php               # Plugin header, bootstrap, activation
 ├── uninstall.php                  # Removes option + log table
+├── LICENSE                        # GPL-2.0-or-later full text
 ├── includes/
-│   ├── class-settings.php         # Option access, pricing, exemptions
+│   ├── class-settings.php         # Option access, pricing, exemptions, REST base map
+│   ├── class-settlement-adapter.php # Pluggable adapters (mock, x402, L402) + registry
 │   ├── class-interceptor.php      # Crawler detection + HTTP 402 handler + /llms.txt
-│   ├── class-payment-verifier.php # HMAC token issue/verify + mock /verify endpoint
+│   ├── class-payment-verifier.php # HMAC token issue/verify + rate-limited /verify
 │   ├── class-logger.php           # Capped custom-table log (max 500 rows)
-│   └── class-admin.php            # Settings > AgentToll WP (+ logs table)
+│   ├── class-admin.php            # Settings > AgentToll WP, meta box, CSV export
+│   └── class-cli.php              # WP-CLI commands (status, logs, rotate-key)
+├── tests/
+│   └── run.php                    # Standalone PHP unit & integration test suite
 ├── client-sdk/
 │   ├── test_agent.py              # 3-step AI agent simulator
 │   └── requirements.txt
@@ -123,26 +128,35 @@ Every 402 and paid response includes `Server-Timing: agenttoll;dur=<ms>`, measur
 | Exempt a post | Custom field `_agenttoll_exempt` = `1`, or filter `agenttoll_is_exempt` |
 | Protect more post types | Filter `agenttoll_protected_post_types` |
 | Dynamic pricing | Filter `agenttoll_price` (`$price, $post_id`) |
-| **Plug in a real payment rail** | Filter `agenttoll_verify_settlement` (`$settled, $request, $resource, $price`): validate the L402 / x402 / Interledger proof and return `true` only on success |
+| **Plug in a real payment rail** | Use the built-in `x402` v2 adapter (Base Sepolia / Base mainnet USDC), or filter `agenttoll_verify_settlement` (`$settled, $request, $resource, $price, $currency`) |
 
 ## Limitations (read before deploying)
 
-1. **Mock settlement.** `/verify` issues tokens without payment. Real revenue requires implementing `agenttoll_verify_settlement`.
-2. **User-Agent detection is advisory.** Any scraper can spoof its UA. Treat this as a policy signal for well-behaved crawlers (OpenAI, Anthropic, Perplexity etc. publish their UAs); add IP/reverse-DNS verification and WAF rules for hard enforcement.
-3. **Bearer tokens are replayable within their TTL** for the same resource (stateless by design; no revocation list). Keep TTL short.
-4. **Verify endpoint is public and unthrottled.** Add rate limiting at the edge before real use.
+1. **Monitor-only by default; dev mock gated.** Fresh installs log AI crawlers without returning `402`. Switching to `Enforce` requires configuring `x402` (EIP-55 `payTo`, HTTPS facilitator `/verify` + `/settle`). `mock` is unavailable unless `WP_DEBUG` and `AGENTTOLL_ALLOW_MOCK` are both `true`. L402 is experimental behind `AGENTTOLL_EXPERIMENTAL`.
+2. **User-Agent detection is advisory.** Any scraper can spoof its UA. Treat this as a policy signal for well-behaved crawlers (OpenAI, Anthropic, Perplexity etc. publish their UAs); enable reverse-DNS verification for claimed search bots and add WAF rules for hard enforcement.
+3. **Bearer tokens vs. payment proofs.** Each verified payment proof can only be redeemed **once** for one Bearer token (`409 Conflict` on proof replay). Bearer tokens are valid for their short TTL unless **Single-use tokens** (`jti` tracking) is enabled.
+4. **Rate limiting on `/verify`.** Built-in per-IP transient rate limiting (`rate_limit_rpm`, default `60/min`) protects `/verify`; add edge/WAF rate limiting behind reverse proxies.
 5. **`Google-Extended` is a robots.txt control token, not a User-Agent Google sends.** Google's AI-training crawling uses Googlebot UAs, so blocking it here won't catch anything. Use robots.txt for that opt-out.
 6. **Page caches.** A cache can serve a cached 200 to a bot before WordPress runs. Exclude blocked AI user-agents from your page cache / CDN rules (paid responses set `DONOTCACHEPAGE` and `Cache-Control: private`).
 7. **Authorization header on some hosts.** Apache + FastCGI can strip it. WordPress's default `.htaccess` rewrite rules forward it; if not, add `SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1`.
-8. Only the `post` type and the posts REST routes are protected in v0.1 (feeds, search, and other REST routes are not).
+8. Only protected post types (default `post`), their REST routes, and optionally feeds/search are covered.
+
+## Tests & WP-CLI
+
+```bash
+php tests/run.php                  # Run standalone PHP unit/integration tests
+wp agenttoll status                # Show active adapter, pricing, and log counts
+wp agenttoll logs --limit=50       # Print recent AI crawler requests
+wp agenttoll rotate-key            # Rotate the HMAC signing secret
+```
 
 ## Roadmap
 
-- Real settlement adapters: L402 (Lightning), x402 (stablecoin), Interledger/Open Payments
+- Interledger / Open Payments adapter
 - Crawler identity verification (IP ranges, reverse DNS, signed agents)
-- Per-agent allowances / prepaid balances, usage CSV export
-- Edge rate limiting for `/verify`; WP-CLI commands; blocks/UI for per-post pricing
+- Per-agent allowances / prepaid balances
+- Feeds & search route protection
 
 ## License
 
-GPL-2.0-or-later. Add the full text as `LICENSE` before publishing (<https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt>).
+GPL-2.0-or-later. See [LICENSE](LICENSE).
