@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AgentToll WP - companion test agent (v0.1, mock settlement).
+AgentToll - companion test agent (v0.1, mock settlement).
 
 Simulates an AI crawler going through the full HTTP 402 flow:
 
@@ -82,7 +82,7 @@ def ms(start: float) -> float:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="AgentToll WP test agent")
+    ap = argparse.ArgumentParser(description="AgentToll test agent")
     ap.add_argument("url", help="URL of a WordPress post (or /wp-json/wp/v2/posts/<id>)")
     ap.add_argument("--ua", default="GPTBot/1.0", help="User-Agent to present (default: GPTBot/1.0)")
     ap.add_argument("--chars", type=int, default=800, help="Max characters of article to print")

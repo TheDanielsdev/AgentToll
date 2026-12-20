@@ -2,7 +2,7 @@
 /**
  * Clean up on plugin deletion.
  *
- * @package AgentToll_WP
+ * @package AgentToll
  */
 
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
@@ -12,5 +12,8 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 global $wpdb;
 
 delete_option( 'agenttoll_settings' );
-// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+delete_option( 'agenttoll_db_version' );
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Uninstall cleanup drops plugin table.
 $wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}agenttoll_logs" );
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Uninstall cleanup drops plugin table.
+$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}agenttoll_payments" );

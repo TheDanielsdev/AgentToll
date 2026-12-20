@@ -6,3 +6,10 @@ __pycache__/
 .venv/
 node_modules/
 *.zip
+.env*
+*.sqlite
+*.db
+website/dist/
+website/screenshots/
+website/tsconfig.tsbuildinfo
+build/
