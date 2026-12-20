@@ -47,10 +47,10 @@ for (const [w, h] of VIEWPORTS) {
     console.error(`FAIL ${w}x${h}: clipped code block(s): ${JSON.stringify(clipped)}`);
   }
 
-  // 3. Tab layout shift on #see-402 and #quickstart
+  // 3. Tab layout shift on #see-402 and #install
   for (const [secId, nextSel] of [
-    ['#see-402', '#features'],
-    ['#quickstart', '#limits'],
+    ['#see-402', '#facilitators'],
+    ['#install', '#limits'],
   ]) {
     const beforeY = await page.locator(nextSel).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
     const tabs = page.locator(`${secId} [role="tab"]`);

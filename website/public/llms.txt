@@ -1,0 +1,15 @@
+# AgentToll
+
+> Open-source WordPress plugin (v0.3.0-beta, GPL-2.0-or-later) that detects AI crawlers and answers with HTTP 402 Payment Required using the x402 v2 standard.
+
+## Status
+- Current release: v0.3.0-beta (Base Sepolia testnet `eip155:84532` verified; mainnet locked behind `AGENTTOLL_ENABLE_MAINNET`).
+- Fresh installs default to Monitor-only mode (logs AI crawlers without issuing 402 challenges).
+- Verified live on Base Sepolia with x402.org, PayAI Network (free tier & `payai_jwt`), and Circle Facilitator Service.
+- Coinbase CDP is supported in code (`cdp_jwt`), not yet live-tested. L402 is experimental (`AGENTTOLL_EXPERIMENTAL`), not enabled.
+
+## Links
+- Homepage: https://agenttoll.dev/
+- Repository: https://github.com/TheDanielsdev/AgentToll
+- Release v0.3.0-beta: https://github.com/TheDanielsdev/AgentToll/releases/tag/v0.3.0-beta
+- Release ZIP: https://github.com/TheDanielsdev/AgentToll/releases/download/v0.3.0-beta/agenttoll-0.3.0-beta.zip

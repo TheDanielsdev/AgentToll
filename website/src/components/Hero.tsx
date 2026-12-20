@@ -70,16 +70,20 @@ export const Hero: React.FC = () => {
       data-textzone={isDesktop ? 'desktop' : 'mobile'}
       className={isDesktop ? 'max-w-[460px] 2xl:max-w-[500px] text-left' : 'text-left'}
     >
+      <p className="inline-flex items-center gap-1.5 font-mono text-[10.5px] px-2 py-0.5 mb-1.5 rounded-[2px] border border-[var(--amber)]/40 bg-[var(--amber)]/10 text-[var(--amber)]">
+        <span className="w-1.5 h-1.5 rounded-full bg-[var(--amber)]" aria-hidden="true" />
+        {HERO.badge}
+      </p>
       <h1
         className="font-semibold tracking-[-0.035em] leading-[1.06] text-[var(--text)] m-0"
-        style={{ fontSize: 'clamp(1.75rem, 3.1vw, 2.75rem)' }}
+        style={{ fontSize: 'clamp(1.7rem, 3vw, 2.7rem)' }}
       >
         {HERO.headline}
       </h1>
-      <p className="text-sm lg:text-[15px] text-[var(--muted)] mt-3 leading-relaxed max-w-[480px] mb-0">
+      <p className="text-sm lg:text-[15px] text-[var(--muted)] mt-2 leading-snug max-w-[480px] mb-0">
         {HERO.subtext}
       </p>
-      <div className="flex flex-wrap items-center gap-2.5 mt-4">
+      <div className="flex flex-wrap items-center gap-2.5 mt-3">
         <a
           href={HERO.primaryCta.href}
           className="inline-flex items-center gap-2 pl-1.5 pr-4 py-2 text-xs lg:text-sm font-semibold bg-[var(--amber)] text-[#141416] hover:bg-[#ffbe47] rounded-[3px] transition-colors no-underline"
@@ -96,7 +100,7 @@ export const Hero: React.FC = () => {
           {HERO.secondaryCta.label}
         </a>
       </div>
-      <p className="font-mono text-[11px] text-[var(--dim)] mt-3 mb-0">{HERO.meta}</p>
+      <p className="font-mono text-[11px] text-[var(--dim)] mt-2.5 mb-0">{HERO.meta}</p>
     </div>
   );
 
@@ -124,8 +128,16 @@ export const Hero: React.FC = () => {
           </div>
 
           <div className="absolute top-4 left-4 z-10">{codePanel}</div>
-          <div className="absolute bottom-5 right-6 z-10">{textBlock(true)}</div>
+          <div className="absolute bottom-3.5 right-6 z-10">{textBlock(true)}</div>
         </div>
+      </div>
+
+      <div className="border-x border-b border-[var(--border)] bg-[var(--bg)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-[var(--muted)]">
+        <span className="inline-flex items-center gap-2">
+          <span className="w-1.5 h-1.5 rounded-full bg-[var(--mint)]" aria-hidden="true" />
+          {HERO.testnetNotice}
+        </span>
+        <span className="text-[var(--amber)]">// eip155:84532 · v0.3.0-beta</span>
       </div>
     </section>
   );
