@@ -1,0 +1,2 @@
+# False positive: PHP array assignment in AgentToll_Admin::sanitize() using variable names, not credentials.
+3f2ab8f0811782dc116e72419840a6d9186f4918:includes/class-admin.php:generic-api-key:277
