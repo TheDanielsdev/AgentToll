@@ -58,4 +58,4 @@
 ---
 
 ## 4. Roadmap Note
-- **Automatic failover between facilitators** is intentionally **not** implemented in `0.3.0-beta` and remains a future roadmap item.
+- **Automatic failover between facilitators** is intentionally **not** implemented in `0.3.1-beta` and remains a future roadmap item.

@@ -1,10 +1,10 @@
-# AgentToll â€” Production-Readiness Audit (v0.3.0-beta)
+# AgentToll — Production-Readiness Audit (v0.3.1-beta)
 
 **Verdict: `PRODUCTION READY FOR TESTNET BETA: YES` / `PRODUCTION READY FOR MAINNET: NO (locked behind AGENTTOLL_ENABLE_MAINNET until 0.9.0)`**
 
 ---
 
-## Package Status Summary (0.3.0-beta)
+## Package Status Summary (0.3.1-beta)
 
 | Package | Status | Evidence |
 |---|---|---|
@@ -19,6 +19,8 @@
 | **8. Disclosures & docs** | **DONE** | Updated `readme.txt`, `wp_add_privacy_policy_content()`, `docs/mainnet-facilitator.md`, `RELEASE_PLAN.md` (deduplicated), `README.md`, `CHANGELOG.md`. |
 | **9. Docker MySQL concurrency & hygiene** | **DONE** | Docker WP + MySQL e2e passed on `x402.org` (single tx `0x7c399f1d...`, 10+5 concurrent `[1x200, 9x402]` + `[5x402]` tx `0x47bdc239...`, 1 settled MySQL row) and `PayAI` (single tx `0xa4419804...`, 10+5 concurrent `[1x200, 9x402]` + `[5x402]` tx `0xeccb9d5d...`, 1 settled MySQL row); `/settle` call-count invariant (`1` call across 10+5 concurrent calls) verified in `tests/run.php` (`147/147`); direct MySQL tests (`10`-way parallel `acquire()` -> `reserved=1, conflict=9, rows=1`, expired `reserved` reclaim, `pending` cron reconciliation) passed; `.distignore` + `scripts/build-release.{ps1,sh}` verified clean zip (`15` files); `gitleaks` added to `.github/workflows/ci.yml`. |
 | **10 & 11. Gitleaks triage, PayAI auth/pricing, Circle live e2e, CI & security hardening** | **DONE** | Added `.gitleaksignore` for triaged false positive (`3f2ab8f0...`), `permissions: contents: read` + `GITLEAKS_ENABLE_COMMENTS: false` in CI, full-history `gitleaks` clean (`0` leaks). Removed DB `l402_api_key` storage & purged on upgrade; verified privacy links; neutralised CSV formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`); confirmed `Tested up to: 7.2` against `api.wordpress.org/core/version-check/1.7/`; added PayAI Ed25519 JWT auth (`AGENTTOLL_PAYAI_API_KEY_ID` / `AGENTTOLL_PAYAI_API_KEY_SECRET`), `/free-credits` fail-closed + admin notice, and live `/pricing` fee % display; Circle Base Sepolia live e2e passed (`0xc62ebb54...` & `0xb005c679...`). |
+| **12. Release readiness (zip, clean install, upgrade, uninstall, PayAI auth e2e)** | **DONE** | Built `agenttoll-0.3.0-beta.zip` (`15` files, SHA-256 `57D163612C060F0DF9D91D8EEE9A763F813F5632D5DF1C5E395280FDFF0E0315`); wrote `RELEASE_NOTES_0.3.0-beta.md`. Clean zip install in isolated WP (`WP_DEBUG=1`): 0 notices, `mode=monitor`, both tables created, settings render/save, invalid `payTo`/`http://`/mainnet rejected, Base Sepolia e2e passed (`0xab532b00...`, `0xc8c18b77...`). Upgrade from `v0.2.0` (`agenttoll-wp`): legacy `agenttoll-wp` auto-deactivated, `price=0.02` & logs preserved, `l402_api_key` purged, `wp_agenttoll_logs` + `wp_agenttoll_payments` upgraded (`0.3.0-beta.4`). Uninstall: default retains `wp_agenttoll_payments` (`2` rows) & removes options/`wp_agenttoll_logs`/cron; opt-in `delete_ledger_on_uninstall=1` drops `wp_agenttoll_payments`. Live PayAI `payai_jwt` Base Sepolia e2e passed (`0x2e07e4ce...`, `0x8b2672a1...`). |
+| **13. v0.3.1-beta release prep & upgrade safety** | **DONE** | Created local `chore/0.3.1-beta` and reset local `master` to `origin/master` (`5324ded`). Bumped version to `0.3.1-beta` (`AGENTTOLL_DB_VERSION=0.3.1-beta.1`), renamed release notes to `RELEASE_NOTES_0.3.1-beta.md`, hardened `AgentToll_Settings::migrate_on_upgrade()` and `is_enforcing()` (v0.2.0 `mock`/`enforce`/missing-`payTo` forced to `monitor`, never enforces `mock` or invalid `payTo`). Added `release-zip` verification + artifact job to `.github/workflows/ci.yml`. Built `agenttoll-0.3.1-beta.zip` (`15` files, SHA-256 `98309528AB442F85A2F8FA58D1413EE62BB49DEAA44D99B9EA866981AC3FA10F`). Verified: `tests/run.php` (`176/176` Windows, `177/177` Docker), `test-cdp-jwt.php` (`11/11`), `test_client_sdk.py` (`3/3`), `phpcs` (`0` errors/warnings), `phpstan` level 5 (`[OK]`), `wp plugin check` (`0` errors), full-history `gitleaks` (`20 commits`, `0` leaks). |
 
 ---
 

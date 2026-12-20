@@ -1,7 +1,7 @@
 import React from 'react';
 import { NAV, SITE } from '../content';
 
-const SPY_IDS = ['how-it-works', 'see-402', 'features', 'quickstart', 'limits'];
+const SPY_IDS = ['how-it-works', 'see-402', 'facilitators', 'features', 'install', 'limits'];
 
 export const Navbar: React.FC = () => {
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -56,6 +56,9 @@ export const Navbar: React.FC = () => {
               402
             </span>
             <span className="font-semibold tracking-tight text-sm">{SITE.name}</span>
+            <span className="hidden xl:inline-flex items-center font-mono text-[10px] px-1.5 py-0.5 rounded-[2px] border border-[var(--amber)]/40 bg-[var(--amber)]/10 text-[var(--amber)]">
+              {SITE.badge}
+            </span>
           </a>
 
           {/* Center links with vertical hairline dividers + scroll-spy */}

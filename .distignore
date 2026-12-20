@@ -19,6 +19,7 @@ website
 screenshots
 PRODUCTION_READINESS.md
 RELEASE_PLAN.md
+RELEASE_NOTES_*.md
 README.md
 phpcs.xml.dist
 phpstan.neon.dist

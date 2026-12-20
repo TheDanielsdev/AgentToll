@@ -4,7 +4,7 @@ Tags: ai, crawler, http-402, x402, llms-txt
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.0-beta
+Stable tag: 0.3.1-beta
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,7 +30,17 @@ When **Enforce** mode is enabled, AgentToll transmits payment authorization payl
 
 Raw `PAYMENT-SIGNATURE` payloads, API keys, and JWTs are never stored in the database or logged.
 
+== Uninstall ==
+
+Deleting AgentToll from WordPress removes all plugin options (`agenttoll_settings`, `agenttoll_db_version`, facilitator status caches), clears scheduled cron hooks, and drops the capped crawler access log table (`{prefix}agenttoll_logs`). The payments ledger table (`{prefix}agenttoll_payments`) is retained by default for audit records unless you enable **Delete payments ledger table on plugin uninstall** in **Settings -> AgentToll**.
+
 == Changelog ==
+
+= 0.3.1-beta =
+* Fixed Windows release zip path separators (`\`) so `wp plugin install` extracts cleanly on Linux.
+* Added legacy `agenttoll-wp` conflict guard to auto-deactivate `v0.2.0` on activation without fatal errors.
+* Hardened upgrade safety: upgrades from `v0.2.0` with `adapter=mock` or missing `payTo` reset to Monitor-only mode.
+* Updated PayAI Ed25519 JWT format (`payai_sk_` prefix + `iss=payai-merchant` + `jti`) and added opt-in ledger deletion on uninstall.
 
 = 0.3.0-beta =
 * Monitor-only default on fresh installs; dev-only `mock` adapter gating; hard mainnet lock (`AGENTTOLL_ENABLE_MAINNET`).

@@ -167,7 +167,7 @@ final class AgentToll_Admin {
 			add_settings_error(
 				AgentToll_Settings::OPTION,
 				'agenttoll_mainnet_locked',
-				__( 'Mainnet is locked in 0.3.0-beta. Define AGENTTOLL_ENABLE_MAINNET as true in wp-config.php to unlock.', 'agenttoll' ),
+				__( 'Mainnet is locked in 0.3.1-beta. Define AGENTTOLL_ENABLE_MAINNET as true in wp-config.php to unlock.', 'agenttoll' ),
 				'error'
 			);
 		} elseif ( 'mainnet' === $x402_env && 'mainnet' !== ( $existing['x402_environment'] ?? 'testnet' ) && empty( $input['confirm_mainnet'] ) ) {
@@ -288,32 +288,33 @@ final class AgentToll_Admin {
 		$net_assets = AgentToll_Settings::x402_asset_for( $network );
 
 		return array(
-			'enabled'                 => empty( $input['enabled'] ) ? 0 : 1,
-			'mode'                    => $mode,
-			'price'                   => $price,
-			'price_floor'             => $price_floor,
-			'currency'                => $currency,
-			'blocked_uas'             => $this->sanitize_list( $input['blocked_uas'] ?? array() ),
-			'whitelist_uas'           => $this->sanitize_list( $input['whitelist_uas'] ?? array() ),
-			'secret_key'              => $secret,
-			'token_ttl'               => $ttl,
-			'adapter'                 => $adapter,
-			'rate_limit_rpm'          => $rate_limit,
-			'x402_environment'        => $x402_env,
-			'x402_network'            => $network,
-			'x402_asset'              => $net_assets['asset'],
-			'x402_asset_name'         => $net_assets['name'],
-			'x402_asset_version'      => $net_assets['version'],
-			'x402_pay_to'             => $pay_to,
-			'x402_facilitator_preset' => $preset_key,
-			'x402_auth_mode'          => $auth_mode,
-			'x402_facilitator_url'    => $facilitator,
-			'l402_provider'           => $l402_provider,
-			'l402_invoice_url'        => $l402_url,
-			'challenge_empty_ua'      => empty( $input['challenge_empty_ua'] ) ? 0 : 1,
-			'verify_search_bots'      => empty( $input['verify_search_bots'] ) ? 0 : 1,
-			'protect_feeds_search'    => empty( $input['protect_feeds_search'] ) ? 0 : 1,
-			'single_use_tokens'       => empty( $input['single_use_tokens'] ) ? 0 : 1,
+			'enabled'                    => empty( $input['enabled'] ) ? 0 : 1,
+			'mode'                       => $mode,
+			'price'                      => $price,
+			'price_floor'                => $price_floor,
+			'currency'                   => $currency,
+			'blocked_uas'                => $this->sanitize_list( $input['blocked_uas'] ?? array() ),
+			'whitelist_uas'              => $this->sanitize_list( $input['whitelist_uas'] ?? array() ),
+			'secret_key'                 => $secret,
+			'token_ttl'                  => $ttl,
+			'adapter'                    => $adapter,
+			'rate_limit_rpm'             => $rate_limit,
+			'x402_environment'           => $x402_env,
+			'x402_network'               => $network,
+			'x402_asset'                 => $net_assets['asset'],
+			'x402_asset_name'            => $net_assets['name'],
+			'x402_asset_version'         => $net_assets['version'],
+			'x402_pay_to'                => $pay_to,
+			'x402_facilitator_preset'    => $preset_key,
+			'x402_auth_mode'             => $auth_mode,
+			'x402_facilitator_url'       => $facilitator,
+			'l402_provider'              => $l402_provider,
+			'l402_invoice_url'           => $l402_url,
+			'challenge_empty_ua'         => empty( $input['challenge_empty_ua'] ) ? 0 : 1,
+			'verify_search_bots'         => empty( $input['verify_search_bots'] ) ? 0 : 1,
+			'protect_feeds_search'       => empty( $input['protect_feeds_search'] ) ? 0 : 1,
+			'single_use_tokens'          => empty( $input['single_use_tokens'] ) ? 0 : 1,
+			'delete_ledger_on_uninstall' => empty( $input['delete_ledger_on_uninstall'] ) ? 0 : 1,
 		);
 	}
 
@@ -808,6 +809,10 @@ final class AgentToll_Admin {
 							<p><label>
 								<input type="checkbox" name="<?php echo esc_attr( $opt ); ?>[single_use_tokens]" value="1" <?php checked( 1, (int) ( $s['single_use_tokens'] ?? 0 ) ); ?> />
 								<?php esc_html_e( 'Single-use tokens (prevent replay within TTL via jti tracking)', 'agenttoll' ); ?>
+							</label></p>
+							<p><label>
+								<input type="checkbox" name="<?php echo esc_attr( $opt ); ?>[delete_ledger_on_uninstall]" value="1" <?php checked( 1, (int) ( $s['delete_ledger_on_uninstall'] ?? 0 ) ); ?> />
+								<?php esc_html_e( 'Delete payments ledger table on plugin uninstall (retained by default for audit records)', 'agenttoll' ); ?>
 							</label></p>
 						</td>
 					</tr>

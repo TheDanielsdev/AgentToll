@@ -30,11 +30,11 @@ final class AgentToll_Settings {
 	 */
 	public static function defaults(): array {
 		return array(
-			'enabled'                 => 1,
-			'mode'                    => 'monitor',
-			'price'                   => '0.005',
-			'currency'                => 'USD',
-			'blocked_uas'             => array(
+			'enabled'                    => 1,
+			'mode'                       => 'monitor',
+			'price'                      => '0.005',
+			'currency'                   => 'USD',
+			'blocked_uas'                => array(
 				'GPTBot',
 				'ChatGPT-User',
 				'OAI-SearchBot',
@@ -50,29 +50,30 @@ final class AgentToll_Settings {
 				'cohere-ai',
 				'Diffbot',
 			),
-			'whitelist_uas'           => array(
+			'whitelist_uas'              => array(
 				'archive.org_bot',
 			),
-			'secret_key'              => '',
-			'token_ttl'               => 300,
-			'price_floor'             => '0.01',
-			'adapter'                 => 'x402',
-			'rate_limit_rpm'          => 60,
-			'x402_environment'        => 'testnet',
-			'x402_network'            => 'eip155:84532',
-			'x402_asset'              => '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
-			'x402_asset_name'         => 'USDC',
-			'x402_asset_version'      => '2',
-			'x402_pay_to'             => '',
-			'x402_facilitator_preset' => 'x402_org',
-			'x402_auth_mode'          => 'none',
-			'x402_facilitator_url'    => 'https://x402.org/facilitator',
-			'l402_provider'           => 'lnbits',
-			'l402_invoice_url'        => '',
-			'challenge_empty_ua'      => 0,
-			'verify_search_bots'      => 0,
-			'protect_feeds_search'    => 1,
-			'single_use_tokens'       => 0,
+			'secret_key'                 => '',
+			'token_ttl'                  => 300,
+			'price_floor'                => '0.01',
+			'adapter'                    => 'x402',
+			'rate_limit_rpm'             => 60,
+			'x402_environment'           => 'testnet',
+			'x402_network'               => 'eip155:84532',
+			'x402_asset'                 => '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
+			'x402_asset_name'            => 'USDC',
+			'x402_asset_version'         => '2',
+			'x402_pay_to'                => '',
+			'x402_facilitator_preset'    => 'x402_org',
+			'x402_auth_mode'             => 'none',
+			'x402_facilitator_url'       => 'https://x402.org/facilitator',
+			'l402_provider'              => 'lnbits',
+			'l402_invoice_url'           => '',
+			'challenge_empty_ua'         => 0,
+			'verify_search_bots'         => 0,
+			'protect_feeds_search'       => 1,
+			'single_use_tokens'          => 0,
+			'delete_ledger_on_uninstall' => 0,
 		);
 	}
 
@@ -153,6 +154,13 @@ final class AgentToll_Settings {
 		if ( empty( $s['enabled'] ) || 'enforce' !== ( $s['mode'] ?? 'monitor' ) ) {
 			return false;
 		}
+		$adapter = (string) ( $s['adapter'] ?? 'x402' );
+		if ( 'mock' === $adapter && ! self::is_mock_allowed() ) {
+			return false;
+		}
+		if ( 'x402' === $adapter && ! self::is_valid_evm_address( (string) ( $s['x402_pay_to'] ?? '' ) ) ) {
+			return false;
+		}
 		if ( 'mainnet' === ( $s['x402_environment'] ?? 'testnet' ) && ! self::is_mainnet_allowed() ) {
 			return false;
 		}
@@ -171,15 +179,47 @@ final class AgentToll_Settings {
 	}
 
 	/**
-	 * Remove any legacy secrets (e.g. l402_api_key) from the options table.
+	 * Migrate legacy options safely on upgrade: purge DB secrets and force monitor-only
+	 * if mode is unset, adapter is mock in production, or x402 payTo is missing/invalid.
 	 */
-	public static function purge_db_secrets(): void {
+	public static function migrate_on_upgrade(): void {
 		$opts = get_option( self::OPTION, array() );
-		if ( is_array( $opts ) && array_key_exists( 'l402_api_key', $opts ) ) {
+		if ( ! is_array( $opts ) ) {
+			return;
+		}
+
+		$changed = false;
+		if ( array_key_exists( 'l402_api_key', $opts ) ) {
 			unset( $opts['l402_api_key'] );
+			$changed = true;
+		}
+
+		$adapter = (string) ( $opts['adapter'] ?? 'x402' );
+		$mode    = (string) ( $opts['mode'] ?? '' );
+
+		if ( 'mock' === $adapter && ! self::is_mock_allowed() ) {
+			$opts['adapter'] = 'x402';
+			$opts['mode']    = 'monitor';
+			$changed         = true;
+		} elseif ( '' === $mode ) {
+			$opts['mode'] = 'monitor';
+			$changed      = true;
+		} elseif ( 'enforce' === $mode && 'x402' === $adapter && ! self::is_valid_evm_address( (string) ( $opts['x402_pay_to'] ?? '' ) ) ) {
+			$opts['mode'] = 'monitor';
+			$changed      = true;
+		}
+
+		if ( $changed ) {
 			update_option( self::OPTION, $opts );
 			self::flush_cache();
 		}
+	}
+
+	/**
+	 * Remove any legacy secrets (e.g. l402_api_key) from the options table.
+	 */
+	public static function purge_db_secrets(): void {
+		self::migrate_on_upgrade();
 	}
 
 	/**

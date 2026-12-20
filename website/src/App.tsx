@@ -3,11 +3,13 @@ import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import {
   CodeShowcaseSection,
+  FacilitatorsSection,
   FeaturesSection,
   FinalCtaSection,
   Footer,
   HowItWorksSection,
   LimitsSection,
+  ProofStripSection,
   QuickStartSection,
   TwoSidesSection,
 } from './components/Sections';
@@ -17,8 +19,10 @@ export const App: React.FC = () => (
     <Navbar />
     <main>
       <Hero />
+      <ProofStripSection />
       <HowItWorksSection />
       <CodeShowcaseSection />
+      <FacilitatorsSection />
       <FeaturesSection />
       <TwoSidesSection />
       <QuickStartSection />

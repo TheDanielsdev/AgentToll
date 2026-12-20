@@ -2,6 +2,14 @@
 
 All notable changes to AgentToll are documented in this file.
 
+## [0.3.1-beta] — Testnet Beta
+### Fixed since 0.3.0-beta
+- **Windows zip path fix:** `scripts/build-release.ps1` now writes forward-slash (`/`) ZIP entry paths so Linux WordPress / WP-CLI extracts `agenttoll/` cleanly.
+- **v0.2.0-to-v0.3 activation crash fix:** Added a legacy `agenttoll-wp` conflict guard in `agenttoll.php` that auto-deactivates `agenttoll-wp/agenttoll-wp.php` and avoids constant/class redeclaration fatals.
+- **Upgrade safety:** Upgrading from `v0.2.0` (including `adapter=mock`, `mode=enforce`, or missing `mode`/`payTo`) resets to `mode = 'monitor'`, never enforces `mock` in production, and never enforces without a valid `payTo` address.
+- **PayAI JWT format:** Updated `sign_payai_jwt()` for `payai_sk_` base64url PKCS#8 Ed25519 secrets (`iss: payai-merchant`, `iat`, `exp`, `jti` UUID), verified live on Base Sepolia.
+- **Uninstall ledger option:** Added `delete_ledger_on_uninstall` (off by default) so `{prefix}agenttoll_payments` is retained for audit records unless explicitly opted in.
+
 ## [0.3.0-beta] — Testnet Beta
 ### Security & P0 Fixes
 - **Plugin rename (`AgentToll`, slug `agenttoll`):** Renamed from "AgentToll WP" (`agenttoll-wp`) to **AgentToll** (`agenttoll`, main file `agenttoll.php`, text domain `agenttoll`) to comply with WordPress.org plugin-naming guidelines; no existing install base (`v0.2.0` was published only on GitHub). Internal `AgentToll_` / `agenttoll_` prefixes and database tables are unchanged.

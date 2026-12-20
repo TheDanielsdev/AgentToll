@@ -648,7 +648,7 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	 * @param string $endpoint Facilitator endpoint URL.
 	 * @return string|WP_Error
 	 */
-	public function sign_payai_jwt( string $method, string $endpoint ) {
+	public function sign_payai_jwt( string $method, string $endpoint ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Kept symmetrical with sign_cdp_jwt signature.
 		$key_id     = AgentToll_Settings::payai_api_key_id();
 		$key_secret = AgentToll_Settings::payai_api_key_secret();
 		if ( '' === $key_id && '' === $key_secret ) {
@@ -666,12 +666,16 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 		}
 
 		$clean_secret = $key_secret;
+		if ( str_starts_with( $clean_secret, 'payai_sk_' ) ) {
+			$clean_secret = substr( $clean_secret, 9 );
+		}
 		if ( str_contains( $clean_secret, 'BEGIN ' ) ) {
 			$clean_secret = preg_replace( '/-----[^-]+-----/', '', $clean_secret );
 			$clean_secret = preg_replace( '/\s+/', '', (string) $clean_secret );
 		}
+		$clean_secret = strtr( (string) $clean_secret, '-_', '+/' );
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decodes Ed25519 PayAI API key secret.
-		$raw_key = base64_decode( (string) $clean_secret, true );
+		$raw_key = base64_decode( $clean_secret, true );
 		if ( false === $raw_key ) {
 			return new WP_Error( 'agenttoll_payai_bad_key', 'Invalid PayAI API key secret.', array( 'status' => 500 ) );
 		}
@@ -689,23 +693,22 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 			return new WP_Error( 'agenttoll_payai_bad_key', 'Unsupported PayAI Ed25519 key length.', array( 'status' => 500 ) );
 		}
 
-		$parts  = wp_parse_url( $endpoint );
-		$host   = (string) ( $parts['host'] ?? '' );
-		$path   = (string) ( $parts['path'] ?? '/' );
 		$now    = time();
-		$nonce  = bin2hex( random_bytes( 16 ) );
+		$rnd    = random_bytes( 16 );
+		$rnd[6] = chr( ( ord( $rnd[6] ) & 0x0f ) | 0x40 );
+		$rnd[8] = chr( ( ord( $rnd[8] ) & 0x3f ) | 0x80 );
+		$jti    = vsprintf( '%s%s-%s-%s-%s-%s%s%s', str_split( bin2hex( $rnd ), 4 ) );
 		$header = array(
-			'alg'   => 'EdDSA',
-			'kid'   => $key_id,
-			'typ'   => 'JWT',
-			'nonce' => $nonce,
+			'alg' => 'EdDSA',
+			'typ' => 'JWT',
+			'kid' => $key_id,
 		);
 		$claims = array(
 			'sub' => $key_id,
-			'iss' => 'payai',
-			'nbf' => $now,
+			'iss' => 'payai-merchant',
+			'iat' => $now,
 			'exp' => $now + 120,
-			'uri' => strtoupper( $method ) . ' ' . $host . $path,
+			'jti' => $jti,
 		);
 
 		$signing = AgentToll_Payment_Verifier::b64url_encode( (string) wp_json_encode( $header ) )

@@ -39,14 +39,30 @@ Get-ChildItem -Force $Root | ForEach-Object {
     }
 }
 
-# Remove any nested ignored files (e.g., *.sqlite, *.db, .env*, node_modules)
 Get-ChildItem -Recurse -Force $StageDir | Where-Object {
     $n = $_.Name
     $n -like ".env*" -or $n -like "*.sqlite" -or $n -like "*.db" -or $n -eq "node_modules" -or $n -eq "payai_e2e_server.php"
 } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 if (-not $StageOnly) {
-    Compress-Archive -Path $StageDir -DestinationPath $ZipPath -Force
+    # Build POSIX-compatible ZIP with forward-slash entry paths so Linux WordPress / unzip extracts cleanly.
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [System.IO.Compression.ZipFile]::Open($ZipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $baseLen = $DistDir.Length + 1
+        Get-ChildItem -Recurse -File $StageDir | ForEach-Object {
+            $entryName = $_.FullName.Substring($baseLen).Replace('\', '/')
+            [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                $zip,
+                $_.FullName,
+                $entryName,
+                [System.IO.Compression.CompressionLevel]::Optimal
+            ) | Out-Null
+        }
+    } finally {
+        $zip.Dispose()
+    }
     Remove-Item -Recurse -Force $DistDir
     Write-Host "Built $ZipPath"
 } else {

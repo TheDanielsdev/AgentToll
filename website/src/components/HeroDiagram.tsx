@@ -86,9 +86,9 @@ export const HeroDiagram: React.FC = () => {
       role="img"
       aria-labelledby="hero-diagram-title hero-diagram-desc"
     >
-      <title id="hero-diagram-title">AgentToll WP HTTP 402 Micropayment Flow</title>
+      <title id="hero-diagram-title">AgentToll HTTP 402 Micropayment Flow</title>
       <desc id="hero-diagram-desc">
-        Isometric architecture diagram showing an AI crawler requesting a WordPress post, receiving an HTTP 402 Payment Required challenge from the 402 gate, settling payment through mock, x402, or l402 rails, receiving a signed token, and unlocking the WordPress post content.
+        Isometric architecture diagram showing an AI crawler requesting a WordPress post, receiving an HTTP 402 Payment Required challenge from the 402 gate, settling payment through Base Sepolia x402 facilitators (x402.org, PayAI, Circle), receiving a settlement receipt, and unlocking the WordPress post content.
       </desc>
 
       <defs>
@@ -363,9 +363,9 @@ export const HeroDiagram: React.FC = () => {
         <polygon points={railBox.top} fill="#202025" stroke={strokeCubeTop} strokeWidth="1" />
 
         {[
-          { box: chip1, label: 'mock', accent: false },
-          { box: chip2, label: 'x402 · usdc', accent: true },
-          { box: chip3, label: 'l402 · ln', accent: false },
+          { box: chip1, label: 'x402.org', accent: false },
+          { box: chip2, label: 'payai · usdc', accent: true },
+          { box: chip3, label: 'circle', accent: false },
         ].map(({ box, label, accent }) => (
           <g key={label}>
             <polygon
