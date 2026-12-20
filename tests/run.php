@@ -1052,6 +1052,42 @@ if ( function_exists( 'sodium_crypto_sign_seed_keypair' ) ) {
 	assert_true( is_array( $hdr_payai_jwt ) && str_starts_with( $hdr_payai_jwt['Authorization'] ?? '', 'Bearer ' ), 'PayAI signs Ed25519 JWT when key constants defined' );
 }
 
+// ---- 12. Package 13: Upgrade safety (v0.2.0 mock/enforce -> monitor-only) -----
+
+// Test A: v0.2.0 with adapter=mock, mode=enforce -> forced to x402 + monitor (note: WP_DEBUG is false in tests/run.php).
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ] = array(
+	'enabled' => 1,
+	'adapter' => 'mock',
+	'mode'    => 'enforce',
+);
+AgentToll_Settings::flush_cache();
+AgentToll_Settings::migrate_on_upgrade();
+$upg_a = AgentToll_Settings::get();
+assert_same( 'monitor', $upg_a['mode'], 'upgrade from mock+enforce resets mode to monitor' );
+assert_same( 'x402', $upg_a['adapter'], 'upgrade from mock resets adapter to x402 when mock not allowed' );
+assert_true( ! AgentToll_Settings::is_enforcing(), 'is_enforcing false after mock upgrade' );
+
+// Test B: v0.2.0 with no mode key -> forced to monitor.
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ] = array(
+	'enabled' => 1,
+	'adapter' => 'x402',
+);
+AgentToll_Settings::flush_cache();
+AgentToll_Settings::migrate_on_upgrade();
+assert_same( 'monitor', AgentToll_Settings::get()['mode'], 'upgrade with missing mode defaults to monitor' );
+
+// Test C: enforce with missing/invalid payTo never enforces.
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ] = array(
+	'enabled'     => 1,
+	'adapter'     => 'x402',
+	'mode'        => 'enforce',
+	'x402_pay_to' => '',
+);
+AgentToll_Settings::flush_cache();
+assert_true( ! AgentToll_Settings::is_enforcing(), 'is_enforcing false when x402 payTo is missing' );
+AgentToll_Settings::migrate_on_upgrade();
+assert_same( 'monitor', AgentToll_Settings::get()['mode'], 'upgrade with enforce and missing payTo resets to monitor' );
+
 // ---- Summary ----------------------------------------------------------------
 
 echo "Tests passed: {$passed}, failed: {$failed}\n";

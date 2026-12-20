@@ -84,3 +84,31 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_COMMENTS: false
+
+  release-zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build release zip
+        run: bash scripts/build-release.sh
+      - name: Verify zip entries and hygiene
+        run: |
+          python3 - <<'PY'
+          import glob, sys, zipfile
+          zips = glob.glob('agenttoll-*.zip')
+          assert len(zips) == 1, f'Expected 1 zip, got {zips}'
+          with zipfile.ZipFile(zips[0]) as zf:
+              names = zf.namelist()
+          assert names, 'Zip is empty'
+          forbidden = ('tests/', 'website/', '.env', '.sqlite', '.db', 'scripts/', 'docs/', 'node_modules/')
+          for n in names:
+              assert '\\' not in n, f'Backslash in zip entry: {n}'
+              assert n.startswith('agenttoll/'), f'Entry not under agenttoll/: {n}'
+              assert not any(f in n for f in forbidden), f'Dev/forbidden file in zip: {n}'
+          print(f'Verified {len(names)} entries in {zips[0]}')
+          PY
+      - name: Upload release zip artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: agenttoll-release-zip
+          path: agenttoll-*.zip

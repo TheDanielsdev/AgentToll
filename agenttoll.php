@@ -3,7 +3,7 @@
  * Plugin Name:       AgentToll
  * Plugin URI:        https://github.com/TheDanielsdev/AgentToll
  * Description:       HTTP 402 micropayment middleware for WordPress. Detects AI crawlers, blocks free scraping, and requires a payment token before serving post content.
- * Version:           0.3.0-beta
+ * Version:           0.3.1-beta
  * Requires at least: 6.0
  * Requires PHP:      8.1
  * Author:            AgentToll contributors
@@ -38,8 +38,8 @@ if ( defined( 'AGENTTOLL_VERSION' ) || defined( 'AGENTTOLL_DIR' ) ) {
 	return;
 }
 
-define( 'AGENTTOLL_VERSION', '0.3.0-beta' );
-define( 'AGENTTOLL_DB_VERSION', '0.3.0-beta.4' );
+define( 'AGENTTOLL_VERSION', '0.3.1-beta' );
+define( 'AGENTTOLL_DB_VERSION', '0.3.1-beta.1' );
 define( 'AGENTTOLL_FILE', __FILE__ );
 define( 'AGENTTOLL_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -121,7 +121,7 @@ final class AgentToll_Plugin {
 		if ( get_option( 'agenttoll_db_version' ) !== AGENTTOLL_DB_VERSION ) {
 			AgentToll_Logger::install();
 			AgentToll_Payments::install();
-			AgentToll_Settings::purge_db_secrets();
+			AgentToll_Settings::migrate_on_upgrade();
 			update_option( 'agenttoll_db_version', AGENTTOLL_DB_VERSION );
 		}
 	}

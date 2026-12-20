@@ -154,6 +154,13 @@ final class AgentToll_Settings {
 		if ( empty( $s['enabled'] ) || 'enforce' !== ( $s['mode'] ?? 'monitor' ) ) {
 			return false;
 		}
+		$adapter = (string) ( $s['adapter'] ?? 'x402' );
+		if ( 'mock' === $adapter && ! self::is_mock_allowed() ) {
+			return false;
+		}
+		if ( 'x402' === $adapter && ! self::is_valid_evm_address( (string) ( $s['x402_pay_to'] ?? '' ) ) ) {
+			return false;
+		}
 		if ( 'mainnet' === ( $s['x402_environment'] ?? 'testnet' ) && ! self::is_mainnet_allowed() ) {
 			return false;
 		}
@@ -172,15 +179,47 @@ final class AgentToll_Settings {
 	}
 
 	/**
-	 * Remove any legacy secrets (e.g. l402_api_key) from the options table.
+	 * Migrate legacy options safely on upgrade: purge DB secrets and force monitor-only
+	 * if mode is unset, adapter is mock in production, or x402 payTo is missing/invalid.
 	 */
-	public static function purge_db_secrets(): void {
+	public static function migrate_on_upgrade(): void {
 		$opts = get_option( self::OPTION, array() );
-		if ( is_array( $opts ) && array_key_exists( 'l402_api_key', $opts ) ) {
+		if ( ! is_array( $opts ) ) {
+			return;
+		}
+
+		$changed = false;
+		if ( array_key_exists( 'l402_api_key', $opts ) ) {
 			unset( $opts['l402_api_key'] );
+			$changed = true;
+		}
+
+		$adapter = (string) ( $opts['adapter'] ?? 'x402' );
+		$mode    = (string) ( $opts['mode'] ?? '' );
+
+		if ( 'mock' === $adapter && ! self::is_mock_allowed() ) {
+			$opts['adapter'] = 'x402';
+			$opts['mode']    = 'monitor';
+			$changed         = true;
+		} elseif ( '' === $mode ) {
+			$opts['mode'] = 'monitor';
+			$changed      = true;
+		} elseif ( 'enforce' === $mode && 'x402' === $adapter && ! self::is_valid_evm_address( (string) ( $opts['x402_pay_to'] ?? '' ) ) ) {
+			$opts['mode'] = 'monitor';
+			$changed      = true;
+		}
+
+		if ( $changed ) {
 			update_option( self::OPTION, $opts );
 			self::flush_cache();
 		}
+	}
+
+	/**
+	 * Remove any legacy secrets (e.g. l402_api_key) from the options table.
+	 */
+	public static function purge_db_secrets(): void {
+		self::migrate_on_upgrade();
 	}
 
 	/**

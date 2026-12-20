@@ -1,10 +1,17 @@
-# AgentToll v0.3.0-beta — Release Notes (Testnet Beta)
+# AgentToll v0.3.1-beta — Release Notes (Testnet Beta)
 
 > **Status: Testnet Beta (Base Sepolia only).** Mainnet enforcement is **locked** behind `AGENTTOLL_ENABLE_MAINNET` in `wp-config.php` until `0.9.0`. Fresh installs default to **Monitor-only** mode (logs AI crawlers without returning `402`).
 
+## Fixed since 0.3.0-beta
+- **Windows zip path bug:** `scripts/build-release.ps1` now emits forward-slash (`/`) ZIP entry paths so Linux WordPress / WP-CLI extracts `agenttoll/` cleanly.
+- **v0.2.0-to-v0.3 activation crash:** Added a legacy `agenttoll-wp` conflict guard in `agenttoll.php` that auto-deactivates `agenttoll-wp/agenttoll-wp.php` and prevents constant/class redeclaration fatals.
+- **Upgrade safety:** Upgrading from `v0.2.0` with `adapter=mock`, `mode=enforce`, or missing `mode`/`payTo` resets to `mode = 'monitor'`, never enforces `mock` in production, and never enforces without a valid `payTo` address.
+- **PayAI JWT format:** Updated `sign_payai_jwt()` for `payai_sk_` base64url PKCS#8 Ed25519 keys (`iss: payai-merchant`, `iat`, `exp`, `jti` UUID), verified live on Base Sepolia.
+- **Ledger-retained-on-uninstall option:** Added `delete_ledger_on_uninstall` (off by default) so `{prefix}agenttoll_payments` is preserved for audit records unless explicitly opted in.
+
 ## Release Artifact
-- **File:** `agenttoll-0.3.0-beta.zip` (15 files under `agenttoll/`)
-- **SHA-256:** `57D163612C060F0DF9D91D8EEE9A763F813F5632D5DF1C5E395280FDFF0E0315`
+- **File:** `agenttoll-0.3.1-beta.zip` (15 files under `agenttoll/`)
+- **SHA-256:** `98309528AB442F85A2F8FA58D1413EE62BB49DEAA44D99B9EA866981AC3FA10F`
 
 ## What Is Verified (Base Sepolia `eip155:84532`)
 - **x402.org Facilitator (`https://x402.org/facilitator`):**

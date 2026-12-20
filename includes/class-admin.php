@@ -167,7 +167,7 @@ final class AgentToll_Admin {
 			add_settings_error(
 				AgentToll_Settings::OPTION,
 				'agenttoll_mainnet_locked',
-				__( 'Mainnet is locked in 0.3.0-beta. Define AGENTTOLL_ENABLE_MAINNET as true in wp-config.php to unlock.', 'agenttoll' ),
+				__( 'Mainnet is locked in 0.3.1-beta. Define AGENTTOLL_ENABLE_MAINNET as true in wp-config.php to unlock.', 'agenttoll' ),
 				'error'
 			);
 		} elseif ( 'mainnet' === $x402_env && 'mainnet' !== ( $existing['x402_environment'] ?? 'testnet' ) && empty( $input['confirm_mainnet'] ) ) {

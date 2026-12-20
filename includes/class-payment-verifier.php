@@ -92,8 +92,11 @@ final class AgentToll_Payment_Verifier {
 		if ( empty( $settings['enabled'] ) ) {
 			return new WP_Error( 'agenttoll_disabled', 'AgentToll is disabled.', array( 'status' => 503 ) );
 		}
-		if ( ! AgentToll_Settings::is_enforcing() ) {
+		if ( 'enforce' !== ( $settings['mode'] ?? 'monitor' ) ) {
 			return new WP_Error( 'agenttoll_monitor_only', 'AgentToll is in monitor-only mode; settlement is disabled.', array( 'status' => 503 ) );
+		}
+		if ( 'mainnet' === ( $settings['x402_environment'] ?? 'testnet' ) && ! AgentToll_Settings::is_mainnet_allowed() ) {
+			return new WP_Error( 'agenttoll_mainnet_locked', 'Mainnet is locked in 0.3.1-beta.', array( 'status' => 503 ) );
 		}
 		if ( '' === $this->key() ) {
 			return new WP_Error( 'agenttoll_no_key', 'Signing key is not configured.', array( 'status' => 500 ) );
