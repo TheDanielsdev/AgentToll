@@ -30,6 +30,10 @@ When **Enforce** mode is enabled, AgentToll transmits payment authorization payl
 
 Raw `PAYMENT-SIGNATURE` payloads, API keys, and JWTs are never stored in the database or logged.
 
+== Uninstall ==
+
+Deleting AgentToll from WordPress removes all plugin options (`agenttoll_settings`, `agenttoll_db_version`, facilitator status caches), clears scheduled cron hooks, and drops the capped crawler access log table (`{prefix}agenttoll_logs`). The payments ledger table (`{prefix}agenttoll_payments`) is retained by default for audit records unless you enable **Delete payments ledger table on plugin uninstall** in **Settings -> AgentToll**.
+
 == Changelog ==
 
 = 0.3.0-beta =

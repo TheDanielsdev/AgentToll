@@ -18,6 +18,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+if ( defined( 'AGENTTOLL_VERSION' ) || defined( 'AGENTTOLL_DIR' ) ) {
+	if ( is_admin() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+		if ( ! function_exists( 'deactivate_plugins' ) && file_exists( ABSPATH . 'wp-admin/includes/plugin.php' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		if ( function_exists( 'deactivate_plugins' ) ) {
+			deactivate_plugins( 'agenttoll-wp/agenttoll-wp.php', true );
+		}
+		add_action(
+			'admin_notices',
+			static function () {
+				echo '<div class="notice notice-info is-dismissible"><p>'
+					. esc_html__( 'AgentToll deactivated the legacy "AgentToll WP" (agenttoll-wp) plugin entry. You may safely delete the old agenttoll-wp folder.', 'agenttoll' )
+					. '</p></div>';
+			}
+		);
+	}
+	return;
+}
+
 define( 'AGENTTOLL_VERSION', '0.3.0-beta' );
 define( 'AGENTTOLL_DB_VERSION', '0.3.0-beta.4' );
 define( 'AGENTTOLL_FILE', __FILE__ );
