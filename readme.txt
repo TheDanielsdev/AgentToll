@@ -24,7 +24,7 @@ When **Enforce** mode is enabled, AgentToll transmits payment authorization payl
 
 * **x402.org (Testnet only):** `https://x402.org/facilitator` — <https://x402.org> (no separate privacy/terms URL published)
 * **PayAI Network:** `https://facilitator.payai.network` — Terms: <https://payai.network/terms-of-service>, Privacy: <https://payai.network/privacy-policy>
-* **Circle Gateway / x402:** `https://gateway-api.circle.com/v1/x402` (testnet: `https://gateway-api-testnet.circle.com/v1/x402`) — Terms: <https://www.circle.com/legal/terms>, Privacy: <https://www.circle.com/legal/privacy-policy>
+* **Circle Facilitator Service:** `https://api.circle.com/v1/facilitator/x402` — Terms: <https://www.circle.com/legal/terms>, Privacy: <https://www.circle.com/legal/privacy-policy>
 * **Coinbase CDP:** `https://api.cdp.coinbase.com/platform/v2/x402` — Terms: <https://www.coinbase.com/legal/cloud/terms-of-service>, Privacy: <https://www.coinbase.com/legal/privacy>
 * **Custom URL:** Any HTTPS facilitator URL you explicitly configure.
 

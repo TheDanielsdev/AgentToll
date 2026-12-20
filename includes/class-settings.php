@@ -257,8 +257,8 @@ final class AgentToll_Settings {
 				'testnet_only' => false,
 			),
 			'circle'   => array(
-				'label'        => 'Circle Gateway / x402 (API key)',
-				'url'          => 'https://gateway-api.circle.com/v1/x402',
+				'label'        => 'Circle Facilitator Service (API key)',
+				'url'          => 'https://api.circle.com/v1/facilitator/x402',
 				'auth'         => 'circle_api_key',
 				'testnet_only' => false,
 			),
