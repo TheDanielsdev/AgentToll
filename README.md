@@ -2,7 +2,7 @@
 
 **HTTP 402 micropayment middleware for WordPress.** Detects AI crawlers, blocks free scraping, and requires a payment token before serving post content, using open web standards (`HTTP 402 Payment Required` + `llms.txt`) instead of proprietary middlemen.
 
-> **Status: v0.3.0-beta â€” Testnet Beta (x402-first).** Fresh installs default to **Monitor-only** mode (logs AI crawlers, no `402` challenges) until you configure **x402** (Base / EVM USDC) and switch to **Enforce**. The `mock` adapter is disabled in production and only available when both `WP_DEBUG` and `AGENTTOLL_ALLOW_MOCK` are `true`. See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) and [Limitations](#limitations-read-before-deploying).
+> **Status: v0.3.0-beta — Testnet Beta (Base Sepolia, x402-first).** Mainnet stays **locked** behind `AGENTTOLL_ENABLE_MAINNET` in `wp-config.php`; AgentToll is currently a beta plugin verified on Base Sepolia testnet only (no real-money mainnet claims). Fresh installs default to **Monitor-only** mode (logs AI crawlers, no `402` challenges) until you configure **x402** (Base Sepolia USDC) and switch to **Enforce**. The `mock` adapter is disabled in production and only available when both `WP_DEBUG` and `AGENTTOLL_ALLOW_MOCK` are `true`. See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) and [Limitations](#limitations-read-before-deploying).
 
 - License: GPL-2.0-or-later
 - Requires: WordPress 6.0+, PHP 8.1+
@@ -122,7 +122,7 @@ Every 402 and paid response includes `Server-Timing: agenttoll;dur=<ms>`, measur
 
 ### Concurrent duplicate `PAYMENT-SIGNATURE` handling
 
-If parallel requests send the exact same `PAYMENT-SIGNATURE` for the same resource while the first request is still settling (`reserved` or `pending`), duplicates receive `HTTP 409 Conflict` with `Retry-After: 2`, `Cache-Control: private, no-store`, and **no** `PAYMENT-REQUIRED` header (preventing clients such as `@x402/fetch` from re-signing a second payment). Once settled, same-resource retries within the idempotency TTL receive `200 OK` with the original `PAYMENT-RESPONSE` receipt; different-resource reuse is rejected with `402`.
+The current x402 v2 HTTP transport specification is silent on how a resource server should respond when parallel requests carry an identical `PAYMENT-SIGNATURE` while the first request is still settling. Returning a fresh `402` with `PAYMENT-REQUIRED` invites clients such as `@x402/fetch` (`if (response.status !== 402) return response;`) to sign and pay a second time. Instead, AgentToll returns `HTTP 409 Conflict` with `Retry-After: 2`, `Cache-Control: private, no-store`, and **no** `PAYMENT-REQUIRED` header while the `proof_hash` is `reserved` or `pending`. Once settled, same-resource retries within the idempotency TTL receive `200 OK` with the original `PAYMENT-RESPONSE` receipt; different-resource reuse is rejected with `402`.
 
 ## Customisation
 

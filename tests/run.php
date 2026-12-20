@@ -484,7 +484,12 @@ $l402_unconf = $verifier->handle_verify( new WP_REST_Request( 'POST', '/agenttol
 assert_true( is_wp_error( $l402_unconf ) && 'agenttoll_l402_unconfigured' === $l402_unconf->get_error_code(), 'L402 fails closed when unconfigured' );
 
 $GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['l402_invoice_url'] = 'https://ln.test/api/v1/payments';
-$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['l402_api_key']     = 'ln-secret-key';
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['l402_api_key']     = 'legacy-db-key';
+assert_same( '', AgentToll_Settings::l402_api_key(), 'l402_api_key never read from DB options' );
+define( 'AGENTTOLL_L402_API_KEY', 'ln-secret-key' );
+assert_same( 'ln-secret-key', AgentToll_Settings::l402_api_key(), 'l402_api_key read from wp-config constant' );
+AgentToll_Settings::purge_db_secrets();
+assert_true( ! array_key_exists( 'l402_api_key', $GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ] ), 'purge_db_secrets deletes legacy l402_api_key from options' );
 AgentToll_Settings::flush_cache();
 
 $l402_adapter = new AgentToll_L402_Adapter();
@@ -981,6 +986,71 @@ assert_same( 1, $san_hard['challenge_empty_ua'], 'sanitize saves challenge_empty
 assert_same( 1, $san_hard['verify_search_bots'], 'sanitize saves verify_search_bots' );
 assert_same( 1, $san_hard['protect_feeds_search'], 'sanitize saves protect_feeds_search' );
 assert_same( 1, $san_hard['single_use_tokens'], 'sanitize saves single_use_tokens' );
+
+// ---- 11. Package 11 & 10: CSV injection, PayAI auth / credits / live fee ----
+
+$hostile_rows = array(
+	(object) array( 'id' => 1, 'created_at' => '2026-12-20 00:00:00', 'status' => 'blocked', 'post_id' => 1, 'resource' => 'post:1', 'amount' => '0.005', 'user_agent' => '=CMD|"/C calc"!A0' ),
+	(object) array( 'id' => 2, 'created_at' => '2026-12-20 00:00:00', 'status' => 'blocked', 'post_id' => 1, 'resource' => 'post:1', 'amount' => '0.005', 'user_agent' => '+SUM(1,1)' ),
+	(object) array( 'id' => 3, 'created_at' => '2026-12-20 00:00:00', 'status' => 'blocked', 'post_id' => 1, 'resource' => 'post:1', 'amount' => '0.005', 'user_agent' => '-1+1' ),
+	(object) array( 'id' => 4, 'created_at' => '2026-12-20 00:00:00', 'status' => 'blocked', 'post_id' => 1, 'resource' => 'post:1', 'amount' => '0.005', 'user_agent' => '@SUM(1,1)' ),
+	(object) array( 'id' => 5, 'created_at' => '2026-12-20 00:00:00', 'status' => 'blocked', 'post_id' => 1, 'resource' => 'post:1', 'amount' => '0.005', 'user_agent' => "\t=1+1" ),
+	(object) array( 'id' => 6, 'created_at' => '2026-12-20 00:00:00', 'status' => 'blocked', 'post_id' => 1, 'resource' => 'post:1', 'amount' => '0.005', 'user_agent' => "\r=1+1" ),
+);
+$hostile_csv = $admin->build_logs_csv( $hostile_rows );
+assert_true( str_contains( $hostile_csv, "'=CMD" ), 'CSV neutralises leading =' );
+assert_true( str_contains( $hostile_csv, "'+SUM(1,1)" ), 'CSV neutralises leading +' );
+assert_true( str_contains( $hostile_csv, "'-1+1" ), 'CSV neutralises leading -' );
+assert_true( str_contains( $hostile_csv, "'@SUM(1,1)" ), 'CSV neutralises leading @' );
+assert_true( str_contains( $hostile_csv, "'\t=1+1" ), 'CSV neutralises leading tab' );
+assert_true( str_contains( $hostile_csv, "'\r=1+1" ), 'CSV neutralises leading CR' );
+
+// PayAI anonymous mode (no keys) + exhausted /free-credits fail-closed + live /pricing fee.
+$hdr_payai_anon = $x402_inst->build_facilitator_headers( 'POST', 'https://facilitator.payai.network/settle', 'payai_jwt', array() );
+assert_true( is_array( $hdr_payai_anon ) && ! isset( $hdr_payai_anon['Authorization'] ), 'PayAI omits Authorization when key constants unset' );
+
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['x402_facilitator_preset'] = 'payai';
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['x402_facilitator_url']    = 'https://facilitator.payai.network';
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['x402_pay_to']             = '0x049fb6Ed4B0D7Be114Aa49Dd7e5Ee36e06DC4c48';
+AgentToll_Settings::flush_cache();
+
+$GLOBALS['_wp_http_mock'] = static function ( string $url ) {
+	if ( str_contains( $url, '/free-credits' ) ) {
+		return array(
+			'response' => array( 'code' => 200 ),
+			'body'     => '{"status":"exhausted","exhausted":true,"topUpUrl":"https://merchant.payai.network/top-up?payTo=0x049fb"}',
+		);
+	}
+	if ( str_contains( $url, '/pricing' ) ) {
+		return array(
+			'response' => array( 'code' => 200 ),
+			'body'     => '{"asOf":"2026-12-20T08:00:00Z","rates":[{"network":"eip155:8453","scheme":"exact","transferMethod":"eip3009","credits":"1.37","usd":"0.00137"}]}',
+		);
+	}
+	return array( 'response' => array( 'code' => 200 ), 'body' => '{}' );
+};
+
+$payai_exhausted = $x402_inst->verify(
+	new WP_REST_Request( 'POST', '/agenttoll/v1/verify', array( 'resource' => 'post:1', 'payment_proof' => 'e30=' ) ),
+	'post:1',
+	'0.005',
+	'USD'
+);
+assert_true( is_wp_error( $payai_exhausted ) && 'agenttoll_payai_credits_exhausted' === $payai_exhausted->get_error_code(), 'PayAI exhausted free credits fails closed' );
+assert_true( ! empty( $GLOBALS['_wp_options']['agenttoll_payai_credits_status']['exhausted'] ), 'PayAI exhausted status saved for admin notice' );
+
+$live_fee_res = $x402_inst->fetch_live_fee( 'https://facilitator.payai.network', 'eip155:8453', 'exact', 'eip3009' );
+assert_same( '0.00137', $live_fee_res['usd'] ?? '', 'fetch_live_fee returns exact network/scheme/transferMethod rate' );
+$GLOBALS['_wp_http_mock'] = null;
+
+if ( function_exists( 'sodium_crypto_sign_seed_keypair' ) ) {
+	$payai_kp = sodium_crypto_sign_seed_keypair( random_bytes( 32 ) );
+	$payai_sk = sodium_crypto_sign_secretkey( $payai_kp );
+	define( 'AGENTTOLL_PAYAI_API_KEY_ID', 'payai_key_test' );
+	define( 'AGENTTOLL_PAYAI_API_KEY_SECRET', base64_encode( $payai_sk ) );
+	$hdr_payai_jwt = $x402_inst->build_facilitator_headers( 'POST', 'https://facilitator.payai.network/settle', 'payai_jwt', array() );
+	assert_true( is_array( $hdr_payai_jwt ) && str_starts_with( $hdr_payai_jwt['Authorization'] ?? '', 'Bearer ' ), 'PayAI signs Ed25519 JWT when key constants defined' );
+}
 
 // ---- Summary ----------------------------------------------------------------
 

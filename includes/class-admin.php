@@ -101,7 +101,7 @@ final class AgentToll_Admin {
 				__( 'AgentToll', 'agenttoll' ),
 				wp_kses_post(
 					'<p>' . __( 'AgentToll logs automated AI crawler User-Agent strings, requested post IDs/resources, and payment settlement transaction hashes in a local database table (capped at 500 rows for logs; uncapped for settled payments). Raw PAYMENT-SIGNATURE payloads, API keys, and JWTs are never stored or logged.', 'agenttoll' ) . '</p>'
-					. '<p>' . __( 'When Enforce mode is enabled, payment proofs are transmitted to your selected external facilitator: x402.org (testnet sandbox, https://x402.org), PayAI Network (https://payai.network, legal@payai.network), Circle Facilitator Service (https://www.circle.com/legal/terms and https://www.circle.com/legal/privacy-policy), Coinbase CDP (https://www.coinbase.com/legal/cloud/terms-of-service and https://www.coinbase.com/legal/privacy), or your configured Custom URL.', 'agenttoll' ) . '</p>'
+					. '<p>' . __( 'When Enforce mode is enabled, payment proofs are transmitted to your selected external facilitator: x402.org (testnet sandbox, https://x402.org; no separate privacy/terms URL published), PayAI Network (Terms: https://payai.network/terms-of-service, Privacy: https://payai.network/privacy-policy), Circle (Terms: https://www.circle.com/legal/terms, Privacy: https://www.circle.com/legal/privacy-policy), Coinbase CDP (Terms: https://www.coinbase.com/legal/cloud/terms-of-service, Privacy: https://www.coinbase.com/legal/privacy), or your configured Custom URL.', 'agenttoll' ) . '</p>'
 				)
 			);
 		}
@@ -310,7 +310,6 @@ final class AgentToll_Admin {
 			'x402_facilitator_url'    => $facilitator,
 			'l402_provider'           => $l402_provider,
 			'l402_invoice_url'        => $l402_url,
-			'l402_api_key'            => sanitize_text_field( trim( (string) ( $input['l402_api_key'] ?? $existing['l402_api_key'] ?? '' ) ) ),
 			'challenge_empty_ua'      => empty( $input['challenge_empty_ua'] ) ? 0 : 1,
 			'verify_search_bots'      => empty( $input['verify_search_bots'] ) ? 0 : 1,
 			'protect_feeds_search'    => empty( $input['protect_feeds_search'] ) ? 0 : 1,
@@ -367,6 +366,23 @@ final class AgentToll_Admin {
 				. esc_html__( 'AI crawlers are logged, but no HTTP 402 challenges are sent until you configure a real adapter and switch to Enforce.', 'agenttoll' )
 				. '</p></div>';
 		}
+
+		$payai_credits = get_option( 'agenttoll_payai_credits_status', null );
+		if (
+			is_array( $payai_credits )
+			&& ! empty( $payai_credits['exhausted'] )
+			&& ( 'payai' === ( $s['x402_facilitator_preset'] ?? '' ) || str_contains( (string) ( $s['x402_facilitator_url'] ?? '' ), 'payai.network' ) )
+			&& '' === AgentToll_Settings::payai_api_key_id()
+		) {
+			$top_up = ! empty( $payai_credits['top_up_url'] ) ? (string) $payai_credits['top_up_url'] : 'https://merchant.payai.network';
+			echo '<div class="notice notice-error"><p><strong>'
+				. esc_html__( 'PayAI free credits exhausted.', 'agenttoll' )
+				. '</strong> '
+				. esc_html__( 'Settlements fail closed until you top up or configure AGENTTOLL_PAYAI_API_KEY_ID and AGENTTOLL_PAYAI_API_KEY_SECRET in wp-config.php.', 'agenttoll' )
+				. ' <a href="' . esc_url( $top_up ) . '" target="_blank" rel="noopener noreferrer">'
+				. esc_html__( 'Top up PayAI credits', 'agenttoll' )
+				. '</a></p></div>';
+		}
 	}
 
 	/**
@@ -377,13 +393,22 @@ final class AgentToll_Admin {
 			wp_die( esc_html__( 'Permission denied.', 'agenttoll' ), 403 );
 		}
 		check_admin_referer( 'agenttoll_test_facilitator' );
-		$s   = AgentToll_Settings::get();
-		$cap = ( new AgentToll_X402_Adapter() )->check_supported(
+		$s    = AgentToll_Settings::get();
+		$x402 = new AgentToll_X402_Adapter();
+		$cap  = $x402->check_supported(
 			(string) ( $s['x402_facilitator_url'] ?? '' ),
 			(string) ( $s['x402_network'] ?? 'eip155:84532' ),
 			(string) ( $s['x402_auth_mode'] ?? 'none' )
 		);
 		update_option( 'agenttoll_facilitator_status', $cap );
+		if ( ( 'payai' === ( $s['x402_facilitator_preset'] ?? '' ) || str_contains( (string) ( $s['x402_facilitator_url'] ?? '' ), 'payai.network' ) )
+			&& '' !== (string) ( $s['x402_pay_to'] ?? '' )
+		) {
+			update_option(
+				'agenttoll_payai_credits_status',
+				$x402->check_payai_free_credits( (string) $s['x402_facilitator_url'], (string) $s['x402_pay_to'], true )
+			);
+		}
 		wp_safe_redirect( admin_url( 'options-general.php?page=' . self::PAGE_SLUG . '&tested=1' ) );
 		exit;
 	}
@@ -499,6 +524,9 @@ final class AgentToll_Admin {
 		$escaped = array();
 		foreach ( $fields as $field ) {
 			$str = (string) $field;
+			if ( '' !== $str && in_array( $str[0], array( '=', '+', '-', '@', "\t", "\r" ), true ) ) {
+				$str = "'" . $str;
+			}
 			if ( strpbrk( $str, ",\"\n\r" ) !== false ) {
 				$str = '"' . str_replace( '"', '""', $str ) . '"';
 			}
@@ -713,12 +741,37 @@ final class AgentToll_Admin {
 							<p class="description">
 								<?php
 								printf(
-									'Circle key: %s Â· CDP key: %s (defined via wp-config.php constants)',
+									'PayAI key: %s · Circle key: %s · CDP key: %s (defined via wp-config.php constants)',
+									'' !== AgentToll_Settings::payai_api_key_id() && '' !== AgentToll_Settings::payai_api_key_secret() ? 'configured (masked)' : 'not set (free tier)',
 									'' !== AgentToll_Settings::circle_api_key() ? 'configured (masked)' : 'not set',
 									'' !== AgentToll_Settings::cdp_api_key_id() && '' !== AgentToll_Settings::cdp_api_key_secret() ? 'configured (masked)' : 'not set'
 								);
 								?>
 							</p>
+							<?php
+							$fac_url_now = (string) ( $s['x402_facilitator_url'] ?? '' );
+							$net_now     = (string) ( $s['x402_network'] ?? 'eip155:84532' );
+							$price_num   = (float) ( $s['price'] ?? '0.005' );
+							$live_fee    = ( new AgentToll_X402_Adapter() )->fetch_live_fee( $fac_url_now, $net_now, 'exact', 'eip3009' );
+							if ( is_array( $live_fee ) ) :
+								$fee_usd = (float) $live_fee['usd'];
+								$pct     = $price_num > 0 ? round( ( $fee_usd / $price_num ) * 100, 1 ) : 0.0;
+								?>
+								<p class="description">
+									<?php
+									printf(
+										/* translators: 1: network, 2: transfer method, 3: fee USD, 4: credits, 5: percentage of price, 6: configured price */
+										esc_html__( 'Live facilitator fee (%1$s · exact · %2$s): $%3$s (%4$s credits) = %5$s%% of $%6$s price. Rates change daily.', 'agenttoll' ),
+										esc_html( $net_now ),
+										esc_html( $live_fee['transfer_method'] ),
+										esc_html( $live_fee['usd'] ),
+										esc_html( $live_fee['credits'] ),
+										esc_html( (string) $pct ),
+										esc_html( (string) ( $s['price'] ?? '0.005' ) )
+									);
+									?>
+								</p>
+							<?php endif; ?>
 						</td>
 					</tr>
 					<tr>

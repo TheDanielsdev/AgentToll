@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'AGENTTOLL_VERSION', '0.3.0-beta' );
-define( 'AGENTTOLL_DB_VERSION', '0.3.0-beta.3' );
+define( 'AGENTTOLL_DB_VERSION', '0.3.0-beta.4' );
 define( 'AGENTTOLL_FILE', __FILE__ );
 define( 'AGENTTOLL_DIR', plugin_dir_path( __FILE__ ) );
 
@@ -97,10 +97,11 @@ final class AgentToll_Plugin {
 	/**
 	 * Run database schema upgrades when DB version changes.
 	 */
-	private static function maybe_upgrade(): void {
+	public static function maybe_upgrade(): void {
 		if ( get_option( 'agenttoll_db_version' ) !== AGENTTOLL_DB_VERSION ) {
 			AgentToll_Logger::install();
 			AgentToll_Payments::install();
+			AgentToll_Settings::purge_db_secrets();
 			update_option( 'agenttoll_db_version', AGENTTOLL_DB_VERSION );
 		}
 	}

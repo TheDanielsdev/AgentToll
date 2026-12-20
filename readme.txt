@@ -22,10 +22,10 @@ AgentToll lets WordPress publishers monitor and meter AI crawler traffic using o
 
 When **Enforce** mode is enabled, AgentToll transmits payment authorization payloads (`PAYMENT-SIGNATURE`), `payTo` address, `resource` identifier, and `amount` to the external x402 facilitator you select in **Settings -> AgentToll**:
 
-* **x402.org (Testnet only):** `https://x402.org/facilitator` â€” <https://x402.org> (Terms / Privacy: <https://x402.org>)
-* **PayAI Network:** `https://facilitator.payai.network` â€” <https://payai.network> (Terms / Privacy: <https://payai.network>, `legal@payai.network`)
-* **Circle Facilitator Service:** `https://api.circle.com/v1/facilitator/x402` â€” Terms: <https://www.circle.com/legal/terms>, Privacy: <https://www.circle.com/legal/privacy-policy>
-* **Coinbase CDP:** `https://api.cdp.coinbase.com/platform/v2/x402` â€” Terms: <https://www.coinbase.com/legal/cloud/terms-of-service>, Privacy: <https://www.coinbase.com/legal/privacy>
+* **x402.org (Testnet only):** `https://x402.org/facilitator` — <https://x402.org> (no separate privacy/terms URL published)
+* **PayAI Network:** `https://facilitator.payai.network` — Terms: <https://payai.network/terms-of-service>, Privacy: <https://payai.network/privacy-policy>
+* **Circle Gateway / x402:** `https://gateway-api.circle.com/v1/x402` (testnet: `https://gateway-api-testnet.circle.com/v1/x402`) — Terms: <https://www.circle.com/legal/terms>, Privacy: <https://www.circle.com/legal/privacy-policy>
+* **Coinbase CDP:** `https://api.cdp.coinbase.com/platform/v2/x402` — Terms: <https://www.coinbase.com/legal/cloud/terms-of-service>, Privacy: <https://www.coinbase.com/legal/privacy>
 * **Custom URL:** Any HTTPS facilitator URL you explicitly configure.
 
 Raw `PAYMENT-SIGNATURE` payloads, API keys, and JWTs are never stored in the database or logged.

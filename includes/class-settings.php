@@ -69,7 +69,6 @@ final class AgentToll_Settings {
 			'x402_facilitator_url'    => 'https://x402.org/facilitator',
 			'l402_provider'           => 'lnbits',
 			'l402_invoice_url'        => '',
-			'l402_api_key'            => '',
 			'challenge_empty_ua'      => 0,
 			'verify_search_bots'      => 0,
 			'protect_feeds_search'    => 1,
@@ -172,13 +171,43 @@ final class AgentToll_Settings {
 	}
 
 	/**
+	 * Remove any legacy secrets (e.g. l402_api_key) from the options table.
+	 */
+	public static function purge_db_secrets(): void {
+		$opts = get_option( self::OPTION, array() );
+		if ( is_array( $opts ) && array_key_exists( 'l402_api_key', $opts ) ) {
+			unset( $opts['l402_api_key'] );
+			update_option( self::OPTION, $opts );
+			self::flush_cache();
+		}
+	}
+
+	/**
 	 * L402 api key.
 	 */
 	public static function l402_api_key(): string {
 		if ( defined( 'AGENTTOLL_L402_API_KEY' ) && is_string( AGENTTOLL_L402_API_KEY ) && '' !== AGENTTOLL_L402_API_KEY ) {
-			return AGENTTOLL_L402_API_KEY;
+			return trim( AGENTTOLL_L402_API_KEY );
 		}
-		return trim( (string) ( self::get()['l402_api_key'] ?? '' ) );
+		return '';
+	}
+
+	/**
+	 * PayAI API key ID.
+	 */
+	public static function payai_api_key_id(): string {
+		return ( defined( 'AGENTTOLL_PAYAI_API_KEY_ID' ) && is_string( AGENTTOLL_PAYAI_API_KEY_ID ) )
+			? trim( AGENTTOLL_PAYAI_API_KEY_ID )
+			: '';
+	}
+
+	/**
+	 * PayAI API key secret.
+	 */
+	public static function payai_api_key_secret(): string {
+		return ( defined( 'AGENTTOLL_PAYAI_API_KEY_SECRET' ) && is_string( AGENTTOLL_PAYAI_API_KEY_SECRET ) )
+			? trim( AGENTTOLL_PAYAI_API_KEY_SECRET )
+			: '';
 	}
 
 	/**
@@ -222,14 +251,14 @@ final class AgentToll_Settings {
 				'testnet_only' => true,
 			),
 			'payai'    => array(
-				'label'        => 'PayAI Network (No API key)',
+				'label'        => 'PayAI Network (Free tier or API key)',
 				'url'          => 'https://facilitator.payai.network',
-				'auth'         => 'none',
+				'auth'         => 'payai_jwt',
 				'testnet_only' => false,
 			),
 			'circle'   => array(
-				'label'        => 'Circle Facilitator Service (API key)',
-				'url'          => 'https://api.circle.com/v1/facilitator/x402',
+				'label'        => 'Circle Gateway / x402 (API key)',
+				'url'          => 'https://gateway-api.circle.com/v1/x402',
 				'auth'         => 'circle_api_key',
 				'testnet_only' => false,
 			),

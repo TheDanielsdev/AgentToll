@@ -311,6 +311,22 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 			return new WP_Error( 'agenttoll_x402_bad_facilitator', 'x402 facilitator URL must use HTTPS.', array( 'status' => 500 ) );
 		}
 
+		$base = rtrim( $facilitator, '/' );
+		if ( ( 'payai' === ( $s['x402_facilitator_preset'] ?? '' ) || str_contains( $base, 'payai.network' ) )
+			&& '' === AgentToll_Settings::payai_api_key_id()
+			&& '' === AgentToll_Settings::payai_api_key_secret()
+		) {
+			$credits = $this->check_payai_free_credits( $base, $pay_to );
+			if ( ! empty( $credits['exhausted'] ) ) {
+				update_option( 'agenttoll_payai_credits_status', $credits );
+				return new WP_Error(
+					'agenttoll_payai_credits_exhausted',
+					'PayAI free credits are exhausted for this payTo wallet. Top up or configure AGENTTOLL_PAYAI_API_KEY_ID / AGENTTOLL_PAYAI_API_KEY_SECRET.',
+					array( 'status' => 503 )
+				);
+			}
+		}
+
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Required to decode x402 v2 PAYMENT-SIGNATURE header.
 		$decoded         = base64_decode( $proof, true );
 		$payment_payload = ( false !== $decoded ) ? json_decode( $decoded, true ) : json_decode( $proof, true );
@@ -318,7 +334,6 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 			$payment_payload = $proof;
 		}
 
-		$base               = rtrim( $facilitator, '/' );
 		$payload            = array(
 			'x402Version'         => 2,
 			'paymentPayload'      => $payment_payload,
@@ -533,6 +548,14 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 				return $jwt;
 			}
 			$headers['Authorization'] = 'Bearer ' . $jwt;
+		} elseif ( 'payai_jwt' === $auth_mode ) {
+			$jwt = $this->sign_payai_jwt( $method, $endpoint );
+			if ( is_wp_error( $jwt ) ) {
+				return $jwt;
+			}
+			if ( '' !== $jwt ) {
+				$headers['Authorization'] = 'Bearer ' . $jwt;
+			}
 		}
 
 		$filtered = apply_filters( 'agenttoll_x402_facilitator_headers', $headers, $endpoint, $payload );
@@ -615,6 +638,179 @@ final class AgentToll_X402_Adapter implements AgentToll_Settlement_Adapter, Agen
 		}
 		$raw_sig = self::der_to_raw_ecdsa( $der_sig, 32 );
 		return $signing . '.' . AgentToll_Payment_Verifier::b64url_encode( $raw_sig );
+	}
+
+	/**
+	 * Sign a short-lived (120s) PayAI Ed25519 JWT when API key constants are configured.
+	 * Returns empty string when both constants are unset (free-tier anonymous mode).
+	 *
+	 * @param string $method   HTTP method.
+	 * @param string $endpoint Facilitator endpoint URL.
+	 * @return string|WP_Error
+	 */
+	public function sign_payai_jwt( string $method, string $endpoint ) {
+		$key_id     = AgentToll_Settings::payai_api_key_id();
+		$key_secret = AgentToll_Settings::payai_api_key_secret();
+		if ( '' === $key_id && '' === $key_secret ) {
+			return '';
+		}
+		if ( '' === $key_id || '' === $key_secret ) {
+			return new WP_Error(
+				'agenttoll_payai_partial_key',
+				'Both AGENTTOLL_PAYAI_API_KEY_ID and AGENTTOLL_PAYAI_API_KEY_SECRET must be defined in wp-config.php.',
+				array( 'status' => 500 )
+			);
+		}
+		if ( ! function_exists( 'sodium_crypto_sign_detached' ) || ! function_exists( 'sodium_crypto_sign_seed_keypair' ) ) {
+			return new WP_Error( 'agenttoll_payai_crypto_missing', 'PHP sodium extension is required for PayAI Ed25519 JWTs.', array( 'status' => 500 ) );
+		}
+
+		$clean_secret = $key_secret;
+		if ( str_contains( $clean_secret, 'BEGIN ' ) ) {
+			$clean_secret = preg_replace( '/-----[^-]+-----/', '', $clean_secret );
+			$clean_secret = preg_replace( '/\s+/', '', (string) $clean_secret );
+		}
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Decodes Ed25519 PayAI API key secret.
+		$raw_key = base64_decode( (string) $clean_secret, true );
+		if ( false === $raw_key ) {
+			return new WP_Error( 'agenttoll_payai_bad_key', 'Invalid PayAI API key secret.', array( 'status' => 500 ) );
+		}
+
+		$len = strlen( $raw_key );
+		if ( 64 === $len ) {
+			$sk = $raw_key;
+		} elseif ( 48 === $len ) {
+			$kp = sodium_crypto_sign_seed_keypair( substr( $raw_key, 16, 32 ) );
+			$sk = sodium_crypto_sign_secretkey( $kp );
+		} elseif ( 32 === $len ) {
+			$kp = sodium_crypto_sign_seed_keypair( $raw_key );
+			$sk = sodium_crypto_sign_secretkey( $kp );
+		} else {
+			return new WP_Error( 'agenttoll_payai_bad_key', 'Unsupported PayAI Ed25519 key length.', array( 'status' => 500 ) );
+		}
+
+		$parts  = wp_parse_url( $endpoint );
+		$host   = (string) ( $parts['host'] ?? '' );
+		$path   = (string) ( $parts['path'] ?? '/' );
+		$now    = time();
+		$nonce  = bin2hex( random_bytes( 16 ) );
+		$header = array(
+			'alg'   => 'EdDSA',
+			'kid'   => $key_id,
+			'typ'   => 'JWT',
+			'nonce' => $nonce,
+		);
+		$claims = array(
+			'sub' => $key_id,
+			'iss' => 'payai',
+			'nbf' => $now,
+			'exp' => $now + 120,
+			'uri' => strtoupper( $method ) . ' ' . $host . $path,
+		);
+
+		$signing = AgentToll_Payment_Verifier::b64url_encode( (string) wp_json_encode( $header ) )
+			. '.' . AgentToll_Payment_Verifier::b64url_encode( (string) wp_json_encode( $claims ) );
+		$sig     = sodium_crypto_sign_detached( $signing, $sk );
+		return $signing . '.' . AgentToll_Payment_Verifier::b64url_encode( $sig );
+	}
+
+	/**
+	 * Query PayAI /free-credits?payTo=... to detect exhausted free-tier wallets.
+	 *
+	 * @param string $facilitator_url Base facilitator URL.
+	 * @param string $pay_to          Recipient payTo address.
+	 * @param bool   $force           Bypass transient cache.
+	 * @return array{reachable:bool,exhausted:bool,status:string,top_up_url:string}
+	 */
+	public function check_payai_free_credits( string $facilitator_url, string $pay_to, bool $force = false ): array {
+		$cache_key = 'agenttoll_payai_credits_' . md5( $facilitator_url . '|' . strtolower( $pay_to ) );
+		if ( ! $force ) {
+			$cached = get_transient( $cache_key );
+			if ( is_array( $cached ) ) {
+				return $cached;
+			}
+		}
+
+		$endpoint = rtrim( $facilitator_url, '/' ) . '/free-credits?payTo=' . rawurlencode( $pay_to );
+		$getter   = function_exists( 'wp_safe_remote_get' ) ? 'wp_safe_remote_get' : 'wp_remote_get';
+		$res      = $getter(
+			$endpoint,
+			array(
+				'timeout'     => 5,
+				'redirection' => 0,
+			)
+		);
+		if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
+			return array(
+				'reachable'  => false,
+				'exhausted'  => false,
+				'status'     => 'unknown',
+				'top_up_url' => '',
+			);
+		}
+		$body = json_decode( (string) wp_remote_retrieve_body( $res ), true );
+		$out  = array(
+			'reachable'  => true,
+			'exhausted'  => is_array( $body ) && ! empty( $body['exhausted'] ),
+			'status'     => is_array( $body ) ? (string) ( $body['status'] ?? 'unknown' ) : 'unknown',
+			'top_up_url' => is_array( $body ) ? (string) ( $body['topUpUrl'] ?? '' ) : '',
+		);
+		set_transient( $cache_key, $out, 60 );
+		return $out;
+	}
+
+	/**
+	 * Fetch live facilitator fee rate from /pricing for exact network, scheme, and transfer method.
+	 *
+	 * @param string $facilitator_url Base facilitator URL.
+	 * @param string $network         CAIP-2 network identifier.
+	 * @param string $scheme          Payment scheme (e.g. exact).
+	 * @param string $transfer_method Transfer method (eip3009 or permit2).
+	 * @return array{usd:string,credits:string,as_of:string,transfer_method:string}|null
+	 */
+	public function fetch_live_fee( string $facilitator_url, string $network, string $scheme = 'exact', string $transfer_method = 'eip3009' ): ?array {
+		if ( '' === $facilitator_url || ! AgentToll_Settings::is_valid_https_url( $facilitator_url ) ) {
+			return null;
+		}
+		$cache_key = 'agenttoll_pricing_' . md5( $facilitator_url );
+		$body      = get_transient( $cache_key );
+		if ( ! is_array( $body ) ) {
+			$endpoint = rtrim( $facilitator_url, '/' ) . '/pricing';
+			$getter   = function_exists( 'wp_safe_remote_get' ) ? 'wp_safe_remote_get' : 'wp_remote_get';
+			$res      = $getter(
+				$endpoint,
+				array(
+					'timeout'     => 5,
+					'redirection' => 0,
+				)
+			);
+			if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
+				return null;
+			}
+			$body = json_decode( (string) wp_remote_retrieve_body( $res ), true );
+			if ( ! is_array( $body ) || empty( $body['rates'] ) || ! is_array( $body['rates'] ) ) {
+				return null;
+			}
+			set_transient( $cache_key, $body, 300 );
+		}
+
+		$as_of = (string) ( $body['asOf'] ?? '' );
+		foreach ( $body['rates'] as $rate ) {
+			if (
+				is_array( $rate )
+				&& (string) ( $rate['network'] ?? '' ) === $network
+				&& (string) ( $rate['scheme'] ?? '' ) === $scheme
+				&& (string) ( $rate['transferMethod'] ?? '' ) === $transfer_method
+			) {
+				return array(
+					'usd'             => (string) ( $rate['usd'] ?? '0' ),
+					'credits'         => (string) ( $rate['credits'] ?? '0' ),
+					'as_of'           => $as_of,
+					'transfer_method' => $transfer_method,
+				);
+			}
+		}
+		return null;
 	}
 
 	/**
