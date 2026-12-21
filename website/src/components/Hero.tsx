@@ -1,5 +1,5 @@
 import React from 'react';
-import { HERO } from '../content';
+import { HERO, SITE } from '../content';
 import { HeroDiagram } from './HeroDiagram';
 import { CropMarks } from './Icons';
 
@@ -137,7 +137,7 @@ export const Hero: React.FC = () => {
           <span className="w-1.5 h-1.5 rounded-full bg-[var(--mint)]" aria-hidden="true" />
           {HERO.testnetNotice}
         </span>
-        <span className="text-[var(--amber)]">// eip155:84532 · v0.3.0-beta</span>
+        <span className="text-[var(--amber)]">// eip155:84532 · {SITE.version}</span>
       </div>
     </section>
   );
