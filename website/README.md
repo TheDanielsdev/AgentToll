@@ -16,14 +16,14 @@ npm run dev
 
 ```bash
 cd website
-VITE_SITE_URL=https://agenttoll-website.<your-subdomain>.workers.dev npm run build
+VITE_SITE_URL=https://agenttoll.<your-subdomain>.workers.dev npm run build
 ```
 
 PowerShell:
 
 ```powershell
 cd website
-$env:VITE_SITE_URL = "https://agenttoll-website.<your-subdomain>.workers.dev"
+$env:VITE_SITE_URL = "https://agenttoll.<your-subdomain>.workers.dev"
 npm run build
 ```
 
@@ -41,7 +41,7 @@ In the Cloudflare dashboard (**Workers & Pages -> Create -> Import a repository*
 - **Build command:** `npm run build`
 - **Deploy command:** `npx wrangler deploy`
 - **Build variable (`VITE_SITE_URL`):** set to the exact URL serving the deployment (without a trailing slash).
-  - By default, Cloudflare assigns a `<name>.<subdomain>.workers.dev` URL (here `https://agenttoll-website.<your-subdomain>.workers.dev`). `VITE_SITE_URL` **must match whatever address is used** so canonical, Open Graph, `sitemap.xml`, `robots.txt`, and `llms.txt` point to the live origin.
+  - By default, Cloudflare assigns a `<name>.<subdomain>.workers.dev` URL (here `https://agenttoll.<your-subdomain>.workers.dev`). `VITE_SITE_URL` **must match whatever address is used** so canonical, Open Graph, `sitemap.xml`, `robots.txt`, and `llms.txt` point to the live origin.
 - **Preview URLs:** Non-production branches and pull requests get unique Cloudflare Workers preview URLs (`<version>-<name>.<subdomain>.workers.dev`) posted on the PR; preview builds can set a preview `VITE_SITE_URL` or use a placeholder until merged.
 - **Custom domain:** Once deployed, open the Worker in **Workers & Pages -> Settings -> Domains & Routes -> Add -> Custom Domain**, add your domain (Cloudflare automatically provisions DNS + TLS if the zone is on Cloudflare), and update the production `VITE_SITE_URL` build variable to match it and trigger a rebuild.
 
