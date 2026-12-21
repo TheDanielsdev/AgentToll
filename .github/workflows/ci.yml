@@ -70,6 +70,8 @@ jobs:
           node-version: '22'
       - name: Build Marketing Website
         working-directory: website
+        env:
+          VITE_SITE_URL: https://example.invalid
         run: npm ci && npm run build
 
   gitleaks:

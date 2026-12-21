@@ -2,5 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "agenttoll-website",
   "compatibility_date": "2026-12-20",
-  "pages_build_output_dir": "dist"
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
 }
