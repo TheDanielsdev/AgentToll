@@ -1,11 +1,13 @@
+import { VERSION, REPO_URL, RELEASE_URL, ZIP_NAME, ZIP_URL } from './version';
+
 export const SITE = {
   name: 'AgentToll',
-  version: 'v0.3.0-beta',
+  version: `v${VERSION}`,
   badge: 'Open-source beta · testnet',
-  url: 'https://agenttoll.dev',
-  githubUrl: 'https://github.com/TheDanielsdev/AgentToll',
-  releaseUrl: 'https://github.com/TheDanielsdev/AgentToll/releases/tag/v0.3.0-beta',
-  releaseZipUrl: 'https://github.com/TheDanielsdev/AgentToll/releases/download/v0.3.0-beta/agenttoll-0.3.0-beta.zip',
+  githubUrl: REPO_URL,
+  releaseUrl: RELEASE_URL,
+  releaseZipUrl: ZIP_URL,
+  zipName: ZIP_NAME,
   docsUrl: '#see-402',
   quickstartUrl: '#install',
   license: 'GPL-2.0-or-later',
@@ -21,7 +23,7 @@ export const NAV = {
     { label: 'GitHub', href: SITE.githubUrl, external: true },
   ],
   docsCta: { label: 'Docs', href: '#see-402' },
-  primaryCta: { label: 'Get v0.3.0-beta', href: '#install' },
+  primaryCta: { label: `Get v${VERSION}`, href: '#install' },
 };
 
 export const HERO = {
@@ -30,7 +32,7 @@ export const HERO = {
   subtext:
     'AgentToll detects AI crawlers and answers with HTTP 402 Payment Required, then settles x402 payments before serving your WordPress posts. Open standards, no middleman.',
   testnetNotice: 'Verified on Base Sepolia testnet. Mainnet settlement is not enabled yet.',
-  primaryCta: { label: 'Get v0.3.0-beta', href: '#install' },
+  primaryCta: { label: `Get v${VERSION}`, href: '#install' },
   secondaryCta: { label: 'See the 402', href: '#see-402' },
   meta: 'GPL-2.0 · WordPress 6.0+ · PHP 8.1+ · Base Sepolia',
   liveSnippet: [
@@ -302,10 +304,11 @@ const r2 = await fetch(url, {
 };
 
 export const INSTALL = {
-  eyebrow: '// INSTALL · v0.3.0-BETA',
+  eyebrow: `// INSTALL · V${VERSION.toUpperCase()}`,
   title: 'Install from the GitHub release zip',
+  assetNote: `Download the ${ZIP_NAME} asset, not 'Source code'.`,
   steps: [
-    'Download agenttoll-0.3.0-beta.zip from the GitHub release.',
+    `Download ${ZIP_NAME} from the GitHub release assets.`,
     'In WP Admin go to Plugins -> Add New -> Upload Plugin, upload the zip, and activate.',
     'Leave it in Monitor-only mode to observe crawler traffic, then configure Base Sepolia and switch to Enforce.',
   ],
@@ -313,8 +316,8 @@ export const INSTALL = {
     {
       id: 'wp-admin',
       label: 'WP Admin / CLI',
-      code: `# Or install via WP-CLI from the downloaded release zip:
-wp plugin install agenttoll-0.3.0-beta.zip --activate
+      code: `# Or install via WP-CLI from the release asset:
+wp plugin install ${ZIP_URL} --activate
 wp agenttoll status`,
     },
     {
@@ -334,7 +337,7 @@ export const LIMITS_AND_ROADMAP = {
   eyebrow: '// TRANSPARENCY',
   title: 'What it is today',
   intro:
-    'AgentToll v0.3.0-beta is open-source testnet beta middleware. It enforces payment for well-behaved crawlers using open standards—without pretending to be a silver bullet.',
+    `AgentToll v${VERSION} is open-source testnet beta middleware. It enforces payment for well-behaved crawlers using open standards—without pretending to be a silver bullet.`,
   worksTitle: 'Works today',
   works: [
     'HTTP 402 + x402 v2 (PAYMENT-REQUIRED / PAYMENT-SIGNATURE / PAYMENT-RESPONSE) on Base Sepolia.',
@@ -358,9 +361,9 @@ export const LIMITS_AND_ROADMAP = {
 export const FINAL_CTA = {
   eyebrow: '// OPEN SOURCE · GPL-2.0 · TESTNET BETA',
   title: 'Test AgentToll on Base Sepolia',
-  subtitle: 'Download the v0.3.0-beta release zip, inspect the source, or verify the on-chain testnet transactions yourself.',
+  subtitle: `Download the v${VERSION} release zip, inspect the source, or verify the on-chain testnet transactions yourself.`,
   installPath: 'Download zip -> Activate (Monitor-only) -> Test on Base Sepolia',
-  primaryCta: { label: 'Download v0.3.0-beta', href: SITE.releaseZipUrl, external: true },
+  primaryCta: { label: `Download v${VERSION}`, href: SITE.releaseZipUrl, external: true },
   secondaryCta: { label: 'View release notes', href: SITE.releaseUrl, external: true },
   githubLabel: 'View on GitHub',
 };
@@ -382,7 +385,7 @@ export const FOOTER = {
       heading: '// RESOURCES',
       links: [
         { label: 'HTTP 402 examples', href: '#see-402' },
-        { label: 'Install v0.3.0-beta', href: '#install' },
+        { label: `Install v${VERSION}`, href: '#install' },
         { label: 'Site /llms.txt', href: '/llms.txt', external: false },
       ],
     },
@@ -390,7 +393,7 @@ export const FOOTER = {
       heading: '// PROJECT',
       links: [
         { label: 'GitHub repository', href: SITE.githubUrl, external: true },
-        { label: 'v0.3.0-beta release', href: SITE.releaseUrl, external: true },
+        { label: `v${VERSION} release`, href: SITE.releaseUrl, external: true },
         { label: 'Report an issue', href: `${SITE.githubUrl}/issues`, external: true },
         { label: 'License (GPL-2.0)', href: `${SITE.githubUrl}/blob/master/LICENSE`, external: true },
       ],

@@ -337,6 +337,10 @@ export const QuickStartSection: React.FC = () => {
           </div>
         </div>
 
+        <p className="font-mono text-xs text-[var(--amber)] border-l-2 border-[var(--amber)] pl-3 mb-5">
+          {INSTALL.assetNote}
+        </p>
+
         <ol className="list-none p-0 m-0 grid grid-cols-1 md:grid-cols-3 border border-[var(--border)] bg-[var(--bg)] mb-6">
           {INSTALL.steps.map((s, sIdx) => (
             <li
