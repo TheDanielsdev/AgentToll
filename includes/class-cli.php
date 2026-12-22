@@ -50,8 +50,9 @@ final class AgentToll_CLI {
 		WP_CLI::line( 'Default price:  ' . AgentToll_Settings::format_price( $s['price'] ) . ' ' . AgentToll_Settings::currency() );
 		WP_CLI::line( 'Token TTL:      ' . (int) $s['token_ttl'] . 's' );
 		WP_CLI::line( 'Rate limit:     ' . (int) ( $s['rate_limit_rpm'] ?? 60 ) . ' req/min' );
-		WP_CLI::line( 'Blocked (402):  ' . $counts['blocked'] );
-		WP_CLI::line( 'Paid (200):     ' . $counts['paid'] );
+		WP_CLI::line( 'Observed:       ' . $counts['monitored'] );
+		WP_CLI::line( '402 sent:       ' . $counts['blocked'] );
+		WP_CLI::line( 'Paid (200):     ' . ( $counts['paid'] + $counts['settled'] ) );
 	}
 
 	/**
@@ -83,9 +84,14 @@ final class AgentToll_CLI {
 
 		$items = array();
 		foreach ( $rows as $row ) {
+			$row_mode = (string) ( $row->mode ?? '' );
+			if ( '' === $row_mode ) {
+				$row_mode = AgentToll_Logger::STATUS_MONITORED === $row->status ? 'monitor' : 'enforce';
+			}
 			$items[] = array(
 				'id'         => $row->id,
 				'created_at' => $row->created_at,
+				'mode'       => $row_mode,
 				'status'     => $row->status,
 				'resource'   => $row->resource ?? '',
 				'amount'     => $row->amount ?? '',
@@ -93,7 +99,7 @@ final class AgentToll_CLI {
 			);
 		}
 
-		WP_CLI\Utils\format_items( 'table', $items, array( 'id', 'created_at', 'status', 'resource', 'amount', 'user_agent' ) );
+		WP_CLI\Utils\format_items( 'table', $items, array( 'id', 'created_at', 'mode', 'status', 'resource', 'amount', 'user_agent' ) );
 	}
 
 	/**
@@ -115,5 +121,33 @@ final class AgentToll_CLI {
 		AgentToll_Settings::flush_cache();
 
 		WP_CLI::success( 'Signing key rotated. All previously issued tokens are now invalid.' );
+	}
+
+	/**
+	 * Reconcile pending payments with the configured facilitator.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp agenttoll reconcile
+	 *
+	 * @param array<int, string>   $args       Positional args.
+	 * @param array<string, mixed> $assoc_args Assoc args.
+	 */
+	public function reconcile( array $args, array $assoc_args ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Required by WP-CLI command signature.
+		$payments = new AgentToll_Payments();
+		$before   = $payments->counts();
+		$verifier = new AgentToll_Payment_Verifier( $payments );
+		$verifier->reconcile_pending();
+		$after = $payments->counts();
+
+		WP_CLI::success(
+			sprintf(
+				'Reconciled pending payments. Pending before: %d, after: %d (settled: %d, failed: %d).',
+				(int) $before['pending'],
+				(int) $after['pending'],
+				(int) $after['settled'],
+				(int) $after['failed']
+			)
+		);
 	}
 }

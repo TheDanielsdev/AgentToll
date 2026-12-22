@@ -305,6 +305,24 @@ final class AgentToll_Payments {
 	}
 
 	/**
+	 * Oldest pending age in seconds, or null if none pending.
+	 */
+	public function oldest_pending_age_seconds(): ?int {
+		global $wpdb;
+		$table = self::table();
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom payments ledger table; uncached by design.
+		$created_at = $wpdb->get_var( $wpdb->prepare( "SELECT created_at FROM {$table} WHERE status = %s ORDER BY id ASC LIMIT 1", self::STATUS_PENDING ) );
+		if ( ! is_string( $created_at ) || '' === $created_at ) {
+			return null;
+		}
+		$ts = strtotime( $created_at . ' UTC' );
+		if ( false === $ts ) {
+			return null;
+		}
+		return max( 0, time() - $ts );
+	}
+
+	/**
 	 * Recent.
 	 *
 	 * @param int $limit Limit.

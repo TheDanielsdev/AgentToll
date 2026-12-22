@@ -1,21 +1,23 @@
-# AgentToll v0.3.1-beta — Release Notes (Testnet Beta)
+# AgentToll v0.3.2-beta - Release Notes (Testnet Beta)
 
 > **Status: Testnet Beta (Base Sepolia only).** Mainnet enforcement is **locked** behind `AGENTTOLL_ENABLE_MAINNET` in `wp-config.php` until `0.9.0`. Fresh installs default to **Monitor-only** mode (logs AI crawlers without returning `402`).
 
-## Fixed since 0.3.0-beta
-- **Windows zip path bug:** `scripts/build-release.ps1` now emits forward-slash (`/`) ZIP entry paths so Linux WordPress / WP-CLI extracts `agenttoll/` cleanly.
-- **v0.2.0-to-v0.3 activation crash:** Added a legacy `agenttoll-wp` conflict guard in `agenttoll.php` that auto-deactivates `agenttoll-wp/agenttoll-wp.php` and prevents constant/class redeclaration fatals.
-- **Upgrade safety:** Upgrading from `v0.2.0` with `adapter=mock`, `mode=enforce`, or missing `mode`/`payTo` resets to `mode = 'monitor'`, never enforces `mock` in production, and never enforces without a valid `payTo` address.
-- **PayAI JWT format:** Updated `sign_payai_jwt()` for `payai_sk_` base64url PKCS#8 Ed25519 keys (`iss: payai-merchant`, `iat`, `exp`, `jti` UUID), verified live on Base Sepolia.
-- **Ledger-retained-on-uninstall option:** Added `delete_ledger_on_uninstall` (off by default) so `{prefix}agenttoll_payments` is preserved for audit records unless explicitly opted in.
+## Fixed & Added since 0.3.1-beta
+- **Encoding fix:** Replaced UTF-8 mojibake across admin UI and docs, switched log post-title truncation to multibyte-safe `truncate_text()` with a proper UTF-8 ellipsis (`…`), and added a CI `mojibake-check` job.
+- **Legacy settings collapsed:** Reworded adapter help text for the standard `x402 v2` flow and moved `/verify` endpoint, `single_use_tokens`, `token_ttl`, and secret signing key into a collapsed `<details>` Advanced section.
+- **L402 hidden:** Hidden the L402 invoice URL field and L402 wording in the admin UI unless `AGENTTOLL_EXPERIMENTAL` is defined.
+- **Reconcile tools:** Added a **Reconcile pending now** admin button, `wp agenttoll reconcile` WP-CLI command, pending count / oldest-age display, and a warning when the oldest pending row is over 10 minutes old (explaining WP-Cron traffic dependency).
+- **Log labels:** Added a `mode` column to `{prefix}agenttoll_logs`, labeled Monitor-only rows `Observed (no 402 sent)` and Enforce blocks `402 sent`, and aligned the totals line with displayed row statuses.
+- **Safe-enforce warning:** Added a persistent warning when enforcing on a testnet network ("Real crawlers cannot pay testnet tokens, so enforcing will simply block them. Use this on a staging site.") and required an explicit confirmation checkbox to save Enforce on testnet.
+- **Crawler categories:** Grouped AI crawlers into `training`, `search`, `fetcher`, and `unclassified` with per-category toggles and official vendor documentation in `docs/crawler-categories.md`.
 
 ## Release Artifact
-- **File:** `agenttoll-0.3.1-beta.zip` (15 files under `agenttoll/`)
-- **SHA-256:** `98309528AB442F85A2F8FA58D1413EE62BB49DEAA44D99B9EA866981AC3FA10F`
+- **File:** `agenttoll-0.3.2-beta.zip` (14 files under `agenttoll/`)
+- **SHA-256:** `D1DBF1B7E0A10C12D1054034F181F0C891CAF3EF0650062E11E4F998BCE068D9`
 
 ## What Is Verified (Base Sepolia `eip155:84532`)
 - **x402.org Facilitator (`https://x402.org/facilitator`):**
-  - Single payment (`402` → `200` + `PAYMENT-RESPONSE` → idempotent `200`): [`0x7c399f1d14ca81a9b33de7847e09d07a7fa4329f3ba9e728fe6cf8838de5ef73`](https://sepolia.basescan.org/tx/0x7c399f1d14ca81a9b33de7847e09d07a7fa4329f3ba9e728fe6cf8838de5ef73)
+  - Single payment (`402` -> `200` + `PAYMENT-RESPONSE` -> idempotent `200`): [`0x7c399f1d14ca81a9b33de7847e09d07a7fa4329f3ba9e728fe6cf8838de5ef73`](https://sepolia.basescan.org/tx/0x7c399f1d14ca81a9b33de7847e09d07a7fa4329f3ba9e728fe6cf8838de5ef73)
   - 10-way concurrent duplicate + 5-way different-resource reuse (`1` settled ledger row): [`0x47bdc239ae3130b887189ddd9267c4f25cfd52294394820396c6f81491ba25dd`](https://sepolia.basescan.org/tx/0x47bdc239ae3130b887189ddd9267c4f25cfd52294394820396c6f81491ba25dd)
 - **PayAI Network (`https://facilitator.payai.network`):**
   - Free-tier single payment: [`0xa44198042227c782c559f3c723c23dc6dbab0720b477ed8f7d94f1eefb8e5817`](https://sepolia.basescan.org/tx/0xa44198042227c782c559f3c723c23dc6dbab0720b477ed8f7d94f1eefb8e5817)
@@ -33,5 +35,5 @@
 - **L402 Lightning settlement** (experimental behind `AGENTTOLL_EXPERIMENTAL`; not a release blocker).
 
 ## Upgrading from v0.2.0
-- **Plugin rename (`agenttoll-wp` → `agenttoll`):** The plugin display name is now **AgentToll** (slug `agenttoll`, main file `agenttoll.php`, text domain `agenttoll`) to comply with WordPress.org naming guidelines. Internal `AgentToll_` / `agenttoll_` prefixes, `agenttoll_settings` options, and database table names are unchanged. If upgrading from a `v0.2.0` GitHub install (`wp-content/plugins/agenttoll-wp/`), activating `agenttoll` automatically deactivates the legacy `agenttoll-wp` plugin entry without fatal errors; you may then delete the old `agenttoll-wp` folder.
-- **Database schema upgrade:** `maybe_upgrade()` automatically adds `{prefix}agenttoll_payments` (uncapped payments ledger with `UNIQUE(proof_hash)`), updates `{prefix}agenttoll_logs`, and purges any legacy `l402_api_key` stored in `agenttoll_settings`.
+- **Plugin rename (`agenttoll-wp` -> `agenttoll`):** The plugin display name is now **AgentToll** (slug `agenttoll`, main file `agenttoll.php`, text domain `agenttoll`). Activating `agenttoll` automatically deactivates the legacy `agenttoll-wp` plugin entry without fatal errors.
+- **Database schema upgrade:** `maybe_upgrade()` automatically adds `{prefix}agenttoll_payments`, updates `{prefix}agenttoll_logs` (including the `mode` column), and purges any legacy `l402_api_key` stored in `agenttoll_settings`.

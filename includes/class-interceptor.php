@@ -102,7 +102,7 @@ final class AgentToll_Interceptor {
 		$price    = AgentToll_Settings::price_for( $post_id );
 
 		if ( ! AgentToll_Settings::is_enforcing() || null === AgentToll_Settlement_Registry::active() ) {
-			$this->defer_log( $ua, $post_id, AgentToll_Logger::STATUS_MONITORED, $resource, $price );
+			$this->defer_log( $ua, $post_id, AgentToll_Logger::STATUS_MONITORED, $resource, $price, '', 'monitor' );
 			return;
 		}
 
@@ -113,11 +113,11 @@ final class AgentToll_Interceptor {
 				? AgentToll_Logger::STATUS_SETTLED
 				: AgentToll_Logger::STATUS_PAID;
 			$this->mark_paid_response( $t0, $check['payment_response'] ?? '' );
-			$this->defer_log( $ua, $post_id, $status, $resource, $price, $check['tx_hash'] ?? '' );
+			$this->defer_log( $ua, $post_id, $status, $resource, $price, $check['tx_hash'] ?? '', 'enforce' );
 			return; // WordPress continues and serves the normal post.
 		}
 
-		$this->defer_log( $ua, $post_id, AgentToll_Logger::STATUS_BLOCKED, $resource, $price );
+		$this->defer_log( $ua, $post_id, AgentToll_Logger::STATUS_BLOCKED, $resource, $price, '', 'enforce' );
 		if ( $this->is_in_flight_reason( $check['reason'] ) ) {
 			$this->send_in_flight_and_exit( $check['reason'], $t0 );
 		}
@@ -182,7 +182,7 @@ final class AgentToll_Interceptor {
 		$price    = AgentToll_Settings::price_for( $post_id );
 
 		if ( ! AgentToll_Settings::is_enforcing() || null === AgentToll_Settlement_Registry::active() ) {
-			$this->defer_log( $ua, $post_id, AgentToll_Logger::STATUS_MONITORED, $resource, $price );
+			$this->defer_log( $ua, $post_id, AgentToll_Logger::STATUS_MONITORED, $resource, $price, '', 'monitor' );
 			return $result;
 		}
 
@@ -193,11 +193,11 @@ final class AgentToll_Interceptor {
 				? AgentToll_Logger::STATUS_SETTLED
 				: AgentToll_Logger::STATUS_PAID;
 			$this->mark_paid_response( $t0, $check['payment_response'] ?? '' );
-			$this->defer_log( $ua, $post_id, $status, $resource, $price, $check['tx_hash'] ?? '' );
+			$this->defer_log( $ua, $post_id, $status, $resource, $price, $check['tx_hash'] ?? '', 'enforce' );
 			return $result;
 		}
 
-		$this->defer_log( $ua, $post_id, AgentToll_Logger::STATUS_BLOCKED, $resource, $price );
+		$this->defer_log( $ua, $post_id, AgentToll_Logger::STATUS_BLOCKED, $resource, $price, '', 'enforce' );
 
 		if ( $this->is_in_flight_reason( $check['reason'] ) ) {
 			$response = new WP_REST_Response(
@@ -271,9 +271,15 @@ final class AgentToll_Interceptor {
 			return false;
 		}
 		foreach ( (array) $settings['blocked_uas'] as $token ) {
-			if ( '' !== $token && false !== stripos( $ua, (string) $token ) ) {
-				return true;
+			$token_str = (string) $token;
+			if ( '' === $token_str || false === stripos( $ua, $token_str ) ) {
+				continue;
 			}
+			$cat = AgentToll_Settings::crawler_category_for( $token_str );
+			if ( array_key_exists( 'category_' . $cat, $settings ) && empty( $settings[ 'category_' . $cat ] ) ) {
+				continue;
+			}
+			return true;
 		}
 		return false;
 	}
@@ -662,12 +668,13 @@ final class AgentToll_Interceptor {
 	 * @param string $resource Resource.
 	 * @param string $amount Amount.
 	 * @param string $tx_hash Tx hash.
+	 * @param string $mode Operating mode.
 	 */
-	private function defer_log( string $ua, int $post_id, string $status, string $resource = '', string $amount = '', string $tx_hash = '' ): void {
+	private function defer_log( string $ua, int $post_id, string $status, string $resource = '', string $amount = '', string $tx_hash = '', string $mode = '' ): void {
 		add_action(
 			'shutdown',
-			function () use ( $ua, $post_id, $status, $resource, $amount, $tx_hash ) {
-				$this->logger->log( $ua, $post_id, $status, $resource, $amount, $tx_hash );
+			function () use ( $ua, $post_id, $status, $resource, $amount, $tx_hash, $mode ) {
+				$this->logger->log( $ua, $post_id, $status, $resource, $amount, $tx_hash, $mode );
 			}
 		);
 	}
