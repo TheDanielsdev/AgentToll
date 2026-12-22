@@ -694,7 +694,7 @@ assert_same( '1', $GLOBALS['_wp_post_meta'][2]['_agenttoll_exempt'], 'save_meta_
 
 // CSV export.
 $csv = $admin->build_logs_csv( $recent );
-assert_true( str_contains( $csv, 'id,created_at_utc,status,post_id,resource,amount,user_agent' ) && str_contains( $csv, 'post:1,0.02,GPTBot/1.0' ), 'build_logs_csv formats header and rows' );
+assert_true( str_contains( $csv, 'id,created_at_utc,mode,status,post_id,resource,amount,user_agent' ) && str_contains( $csv, 'post:1,0.02,GPTBot/1.0' ), 'build_logs_csv formats header and rows' );
 
 // Payments ledger & CSV export + mainnet confirmation guard.
 $payments = new AgentToll_Payments();
@@ -1130,6 +1130,7 @@ if ( ! function_exists( 'esc_html__' ) ) { function esc_html__( string $t, strin
 if ( ! function_exists( 'esc_html_e' ) ) { function esc_html_e( string $t, string $d = 'default' ): void { echo htmlspecialchars( $t, ENT_QUOTES ); } }
 if ( ! function_exists( 'get_permalink' ) ) { function get_permalink( int $id = 0 ): string { return 'https://example.test/?p=' . $id; } }
 if ( ! function_exists( 'get_the_title' ) ) { function get_the_title( int $id = 0 ): string { return 'Sample Post #' . $id; } }
+if ( ! function_exists( 'wp_strip_all_tags' ) ) { function wp_strip_all_tags( string $text, bool $remove_breaks = false ): string { $text = strip_tags( $text ); return $remove_breaks ? trim( (string) preg_replace( '/[\r\n\t ]+/', ' ', $text ) ) : $text; } }
 
 // 13c. Oldest pending age + >10min warning + render_page checks.
 $GLOBALS['wpdb']->payments = array();
@@ -1183,6 +1184,94 @@ $GLOBALS['_wp_cli_output'] = array();
 $p14_cli                   = new AgentToll_CLI();
 $p14_cli->reconcile( array(), array() );
 assert_true( str_contains( implode( "\n", $GLOBALS['_wp_cli_output'] ), 'Reconciled pending payments' ), 'wp agenttoll reconcile outputs success summary' );
+
+// ---- 14. Package 15: Log status/mode, safe enforce, crawler categories, UTF-8 truncation ----
+
+// 14a. Log labels and totals match row statuses and modes.
+$GLOBALS['wpdb']->rows = array();
+$p15_logger            = new AgentToll_Logger();
+$p15_logger->log( 'GPTBot/1.0', 1, AgentToll_Logger::STATUS_MONITORED, 'post:1', '0.005', '', 'monitor' );
+$p15_logger->log( 'ClaudeBot/1.0', 1, AgentToll_Logger::STATUS_BLOCKED, 'post:1', '0.005', '', 'enforce' );
+$p15_logger->log( 'PerplexityBot/1.0', 1, AgentToll_Logger::STATUS_SETTLED, 'post:1', '0.005', '0xabc', 'enforce' );
+
+$p15_counts = $p15_logger->counts();
+assert_same( 1, $p15_counts['monitored'], 'logger counts 1 monitored row' );
+assert_same( 1, $p15_counts['blocked'], 'logger counts 1 blocked row' );
+assert_same( 1, $p15_counts['settled'], 'logger counts 1 settled row' );
+
+ob_start();
+$p14_admin->render_page();
+$p15_html = (string) ob_get_clean();
+assert_true( str_contains( $p15_html, '1 observed (no 402 sent), 1 402 sent, 1 paid (200)' ), 'totals line matches row counts across monitor, blocked, and settled' );
+assert_true( str_contains( $p15_html, 'Observed (no 402 sent)' ), 'monitor row labeled Observed (no 402 sent)' );
+assert_true( str_contains( $p15_html, '402 sent' ), 'enforce blocked row labeled 402 sent' );
+assert_true( str_contains( $p15_html, '200 Paid' ), 'settled row labeled 200 Paid' );
+assert_true( str_contains( $p15_html, 'Monitor-only' ), 'monitor mode shown on row' );
+
+// 14b. Safe enforce on testnet requires confirmation checkbox and shows persistent warning.
+$GLOBALS['_wp_settings_errors'] = array();
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['x402_environment'] = 'testnet';
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['mode']             = 'monitor';
+AgentToll_Settings::flush_cache();
+
+$san_unconfirmed = $p14_admin->sanitize(
+	array(
+		'mode'             => 'enforce',
+		'x402_environment' => 'testnet',
+		'price'            => '0.005',
+	)
+);
+assert_same( 'monitor', $san_unconfirmed['mode'], 'enforce on testnet without confirmation checkbox stays monitor' );
+
+$san_confirmed = $p14_admin->sanitize(
+	array(
+		'mode'                    => 'enforce',
+		'x402_environment'        => 'testnet',
+		'confirm_testnet_enforce' => '1',
+		'price'                   => '0.005',
+	)
+);
+assert_same( 'enforce', $san_confirmed['mode'], 'enforce on testnet with confirmation checkbox saves enforce' );
+
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['mode']             = 'enforce';
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['x402_environment'] = 'testnet';
+$GLOBALS['wpdb']->payments                                                = array();
+AgentToll_Settings::flush_cache();
+ob_start();
+$p14_admin->admin_notices();
+$p15_notices = (string) ob_get_clean();
+assert_true( str_contains( $p15_notices, 'Real crawlers cannot pay testnet tokens' ), 'persistent warning shown when enforcing on testnet' );
+
+// 14c. Crawler category toggles filter blocklist without affecting Googlebot/Bingbot.
+assert_same( 'training', AgentToll_Settings::crawler_category_for( 'GPTBot' ), 'GPTBot categorized as training' );
+assert_same( 'search', AgentToll_Settings::crawler_category_for( 'OAI-SearchBot' ), 'OAI-SearchBot categorized as search' );
+assert_same( 'fetcher', AgentToll_Settings::crawler_category_for( 'ChatGPT-User' ), 'ChatGPT-User categorized as fetcher' );
+assert_same( 'unclassified', AgentToll_Settings::crawler_category_for( 'Bytespider' ), 'Bytespider categorized as unclassified' );
+
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['category_training'] = 1;
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['category_search']   = 0;
+AgentToll_Settings::flush_cache();
+$p15_interceptor = new AgentToll_Interceptor( new AgentToll_Payment_Verifier( $p14_payments ), $p15_logger );
+$cat_ref         = new ReflectionMethod( AgentToll_Interceptor::class, 'is_ai_crawler' );
+$cat_ref->setAccessible( true );
+$cur_settings = AgentToll_Settings::get();
+assert_true( ! $cat_ref->invoke( $p15_interceptor, 'OAI-SearchBot/1.0', $cur_settings ), 'OAI-SearchBot not challenged when search category disabled' );
+assert_true( $cat_ref->invoke( $p15_interceptor, 'GPTBot/1.0', $cur_settings ), 'GPTBot still challenged when training category enabled' );
+assert_true( ! $cat_ref->invoke( $p15_interceptor, 'Googlebot/2.1', $cur_settings ), 'Googlebot never challenged by categories' );
+assert_true( ! $cat_ref->invoke( $p15_interceptor, 'Bingbot/2.0', $cur_settings ), 'Bingbot never challenged by categories' );
+
+// 14d. Multibyte-safe truncation with accents, Yoruba characters, and emoji.
+$accent_title = str_repeat( 'Café ', 12 );
+$yoruba_title = 'Ọlọ́run ṣeun púpọ̀, ẹ kú ilé àti ìrìnàjò gígùn pẹ̀lú ayọ̀';
+$emoji_title  = '🚀🔥✨ WordPress micropayments and x402 verification test title';
+foreach ( array( $accent_title, $yoruba_title, $emoji_title ) as $mb_title ) {
+	$trunc = $p14_admin->truncate_text( $mb_title, 20 );
+	assert_true( str_ends_with( $trunc, "\xe2\x80\xa6" ), 'truncated multibyte title ends with UTF-8 ellipsis' );
+	assert_true( ! preg_match( '/\xC3\xA2\xE2[\x80-\x84]|\xEF\xBF\xBD/', $trunc ), 'truncated multibyte title has valid UTF-8 and no mojibake' );
+	if ( function_exists( 'mb_check_encoding' ) ) {
+		assert_true( mb_check_encoding( $trunc, 'UTF-8' ), 'truncated title is valid UTF-8' );
+	}
+}
 
 // ---- Summary ----------------------------------------------------------------
 

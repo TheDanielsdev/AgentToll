@@ -39,10 +39,13 @@ final class AgentToll_Settings {
 				'ChatGPT-User',
 				'OAI-SearchBot',
 				'ClaudeBot',
+				'Claude-SearchBot',
+				'Claude-User',
 				'Claude-Web',
 				'anthropic-ai',
 				'CCBot',
 				'PerplexityBot',
+				'Perplexity-User',
 				'Google-Extended',
 				'Bytespider',
 				'Amazonbot',
@@ -50,6 +53,10 @@ final class AgentToll_Settings {
 				'cohere-ai',
 				'Diffbot',
 			),
+			'category_training'          => 1,
+			'category_search'            => 1,
+			'category_fetcher'           => 1,
+			'category_unclassified'      => 1,
 			'whitelist_uas'              => array(
 				'archive.org_bot',
 			),
@@ -97,6 +104,56 @@ final class AgentToll_Settings {
 	 */
 	public static function is_mainnet_allowed(): bool {
 		return defined( 'AGENTTOLL_ENABLE_MAINNET' ) && AGENTTOLL_ENABLE_MAINNET;
+	}
+
+	/**
+	 * Crawler categories mapped from official vendor documentation.
+	 *
+	 * @return array<string,array{label:string,help:string,tokens:string[]}>
+	 */
+	public static function crawler_categories(): array {
+		return array(
+			'training'     => array(
+				'label'  => 'Training crawlers',
+				'help'   => 'Automated crawlers and opt-out tokens used for AI model training.',
+				'tokens' => array( 'GPTBot', 'ClaudeBot', 'anthropic-ai', 'CCBot', 'Google-Extended', 'Applebot-Extended', 'Amazonbot', 'cohere-ai' ),
+			),
+			'search'       => array(
+				'label'  => 'Search / index crawlers',
+				'help'   => 'Challenging search crawlers can reduce visibility in AI search.',
+				'tokens' => array( 'OAI-SearchBot', 'Claude-SearchBot', 'PerplexityBot' ),
+			),
+			'fetcher'      => array(
+				'label'  => 'User-triggered fetchers',
+				'help'   => 'On-demand fetchers triggered when a user asks an AI assistant to read a URL.',
+				'tokens' => array( 'ChatGPT-User', 'Claude-User', 'Perplexity-User' ),
+			),
+			'unclassified' => array(
+				'label'  => 'Unclassified / legacy',
+				'help'   => 'Bots without verified official category docs, legacy identifiers, or custom entries.',
+				'tokens' => array( 'Bytespider', 'Claude-Web', 'Diffbot' ),
+			),
+		);
+	}
+
+	/**
+	 * Return category key for a blocklist token.
+	 *
+	 * @param string $token User-Agent substring token.
+	 */
+	public static function crawler_category_for( string $token ): string {
+		$needle = strtolower( trim( $token ) );
+		foreach ( self::crawler_categories() as $cat => $info ) {
+			if ( 'unclassified' === $cat ) {
+				continue;
+			}
+			foreach ( $info['tokens'] as $known ) {
+				if ( strtolower( $known ) === $needle ) {
+					return $cat;
+				}
+			}
+		}
+		return 'unclassified';
 	}
 
 	/**

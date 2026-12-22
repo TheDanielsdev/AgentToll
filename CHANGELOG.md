@@ -2,6 +2,16 @@
 
 All notable changes to AgentToll are documented in this file.
 
+## [0.3.2-beta] - Testnet Beta
+### Fixed & Added since 0.3.1-beta
+- **Encoding fix:** Replaced UTF-8 mojibake in admin UI and docs, switched log post-title truncation to multibyte-safe `truncate_text()` with UTF-8 ellipsis (`…`), and added a CI `mojibake-check` job.
+- **Legacy settings collapsed:** Reworded adapter help text for standard `x402 v2` (`PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`) and moved `/verify`, `single_use_tokens`, `token_ttl`, and secret signing key into a collapsed `<details>` Advanced section.
+- **L402 hidden:** Hidden the L402 invoice URL field and L402 wording in admin unless `AGENTTOLL_EXPERIMENTAL` is defined.
+- **Reconcile tools:** Added `Reconcile pending now` admin button, `wp agenttoll reconcile` WP-CLI command, pending count/oldest-age display, and >10-minute WP-Cron warning notice.
+- **Log labels & mode:** Added a `mode` column to `{prefix}agenttoll_logs`, labeled monitor rows `Observed (no 402 sent)` and enforce blocks `402 sent`, and aligned the totals line with displayed row statuses.
+- **Safe enforce:** Added persistent warning ("Real crawlers cannot pay testnet tokens, so enforcing will simply block them. Use this on a staging site.") and explicit confirmation checkbox to save Enforce on testnet.
+- **Crawler categories:** Grouped AI crawlers into `training`, `search`, `fetcher`, and `unclassified` with per-category toggles and official vendor documentation in `docs/crawler-categories.md`.
+
 ## [0.3.1-beta] — Testnet Beta
 ### Fixed since 0.3.0-beta
 - **Windows zip path fix:** `scripts/build-release.ps1` now writes forward-slash (`/`) ZIP entry paths so Linux WordPress / WP-CLI extracts `agenttoll/` cleanly.

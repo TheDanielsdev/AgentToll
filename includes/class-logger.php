@@ -48,6 +48,7 @@ final class AgentToll_Logger {
 				amount VARCHAR(24) NOT NULL DEFAULT '',
 				tx_hash VARCHAR(128) NOT NULL DEFAULT '',
 				status VARCHAR(16) NOT NULL DEFAULT '',
+				mode VARCHAR(16) NOT NULL DEFAULT '',
 				PRIMARY KEY  (id)
 			) {$charset};"
 		);
@@ -62,9 +63,14 @@ final class AgentToll_Logger {
 	 * @param string $resource Resource.
 	 * @param string $amount Amount.
 	 * @param string $tx_hash Tx hash.
+	 * @param string $mode Operating mode ('monitor' or 'enforce').
 	 */
-	public function log( string $user_agent, int $post_id, string $status, string $resource = '', string $amount = '', string $tx_hash = '' ): void {
+	public function log( string $user_agent, int $post_id, string $status, string $resource = '', string $amount = '', string $tx_hash = '', string $mode = '' ): void {
 		global $wpdb;
+
+		if ( '' === $mode ) {
+			$mode = self::STATUS_MONITORED === $status ? 'monitor' : 'enforce';
+		}
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom plugin log table.
 		$wpdb->insert(
@@ -77,8 +83,9 @@ final class AgentToll_Logger {
 				'amount'     => substr( $amount, 0, 24 ),
 				'tx_hash'    => substr( $tx_hash, 0, 128 ),
 				'status'     => $status,
+				'mode'       => substr( $mode, 0, 16 ),
 			),
-			array( '%s', '%s', '%d', '%s', '%s', '%s', '%s' )
+			array( '%s', '%s', '%d', '%s', '%s', '%s', '%s', '%s' )
 		);
 
 		// Cheap probabilistic pruning keeps the table bounded without cron.
@@ -105,7 +112,7 @@ final class AgentToll_Logger {
 	/**
 	 * Counts.
 	 *
-	 * @return array{blocked:int,paid:int}
+	 * @return array{blocked:int,paid:int,settled:int,monitored:int}
 	 */
 	public function counts(): array {
 		global $wpdb;

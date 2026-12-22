@@ -4,7 +4,7 @@ Tags: ai, crawler, http-402, x402, llms-txt
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.1
-Stable tag: 0.3.1-beta
+Stable tag: 0.3.2-beta
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,6 +35,15 @@ Raw `PAYMENT-SIGNATURE` payloads, API keys, and JWTs are never stored in the dat
 Deleting AgentToll from WordPress removes all plugin options (`agenttoll_settings`, `agenttoll_db_version`, facilitator status caches), clears scheduled cron hooks, and drops the capped crawler access log table (`{prefix}agenttoll_logs`). The payments ledger table (`{prefix}agenttoll_payments`) is retained by default for audit records unless you enable **Delete payments ledger table on plugin uninstall** in **Settings -> AgentToll**.
 
 == Changelog ==
+
+= 0.3.2-beta =
+* Fixed UTF-8 mojibake across admin UI and docs, added multibyte-safe log title truncation with UTF-8 ellipsis, and added a CI mojibake check.
+* Reworded settings for standard x402 v2 flow and moved legacy `/verify` HMAC token settings into a collapsed Advanced section.
+* Hidden L402 settings and wording unless `AGENTTOLL_EXPERIMENTAL` is defined.
+* Added pending payment reconciliation tools (`Reconcile pending now` button, `wp agenttoll reconcile`, oldest-pending age display, and >10-minute WP-Cron warning).
+* Fixed log status labels (`Observed (no 402 sent)` vs `402 sent` vs `200 Paid`), added a Mode column, and aligned totals with displayed rows.
+* Added safe-enforce warning and explicit confirmation checkbox before enabling Enforce on a testnet network.
+* Grouped AI crawlers into verified categories (`training`, `search`, `fetcher`, `unclassified`) with per-category toggles.
 
 = 0.3.1-beta =
 * Fixed Windows release zip path separators (`\`) so `wp plugin install` extracts cleanly on Linux.

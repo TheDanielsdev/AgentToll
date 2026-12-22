@@ -168,7 +168,7 @@ final class AgentToll_Admin {
 			add_settings_error(
 				AgentToll_Settings::OPTION,
 				'agenttoll_mainnet_locked',
-				__( 'Mainnet is locked in 0.3.1-beta. Define AGENTTOLL_ENABLE_MAINNET as true in wp-config.php to unlock.', 'agenttoll' ),
+				__( 'Mainnet is locked in 0.3.2-beta. Define AGENTTOLL_ENABLE_MAINNET as true in wp-config.php to unlock.', 'agenttoll' ),
 				'error'
 			);
 		} elseif ( 'mainnet' === $x402_env && 'mainnet' !== ( $existing['x402_environment'] ?? 'testnet' ) && empty( $input['confirm_mainnet'] ) ) {
@@ -177,6 +177,16 @@ final class AgentToll_Admin {
 				AgentToll_Settings::OPTION,
 				'agenttoll_mainnet_confirm',
 				__( 'Switching to Mainnet requires checking the explicit confirmation box.', 'agenttoll' ),
+				'error'
+			);
+		}
+
+		if ( 'enforce' === $mode && 'testnet' === $x402_env && empty( $input['confirm_testnet_enforce'] ) ) {
+			$mode = 'monitor';
+			add_settings_error(
+				AgentToll_Settings::OPTION,
+				'agenttoll_testnet_enforce_confirm',
+				__( 'Saving Enforce mode on a testnet requires checking the confirmation box.', 'agenttoll' ),
 				'error'
 			);
 		}
@@ -295,6 +305,10 @@ final class AgentToll_Admin {
 			'price_floor'                => $price_floor,
 			'currency'                   => $currency,
 			'blocked_uas'                => $this->sanitize_list( $input['blocked_uas'] ?? array() ),
+			'category_training'          => empty( $input['category_training'] ) ? 0 : 1,
+			'category_search'            => empty( $input['category_search'] ) ? 0 : 1,
+			'category_fetcher'           => empty( $input['category_fetcher'] ) ? 0 : 1,
+			'category_unclassified'      => empty( $input['category_unclassified'] ) ? 0 : 1,
 			'whitelist_uas'              => $this->sanitize_list( $input['whitelist_uas'] ?? array() ),
 			'secret_key'                 => $secret,
 			'token_ttl'                  => $ttl,
@@ -363,9 +377,15 @@ final class AgentToll_Admin {
 				. '</p></div>';
 		} elseif ( 'monitor' === ( $s['mode'] ?? 'monitor' ) ) {
 			echo '<div class="notice notice-info"><p><strong>'
-				. esc_html__( 'AgentToll is in Monitor-Only mode.', 'agenttoll' )
+				. esc_html__( 'AgentToll is in Monitor-only mode.', 'agenttoll' )
 				. '</strong> '
 				. esc_html__( 'AI crawlers are logged, but no HTTP 402 challenges are sent until you configure a real adapter and switch to Enforce.', 'agenttoll' )
+				. '</p></div>';
+		} elseif ( 'enforce' === ( $s['mode'] ?? 'monitor' ) && 'testnet' === ( $s['x402_environment'] ?? 'testnet' ) ) {
+			echo '<div class="notice notice-warning"><p><strong>'
+				. esc_html__( 'AgentToll is enforcing on a testnet network.', 'agenttoll' )
+				. '</strong> '
+				. esc_html__( 'Real crawlers cannot pay testnet tokens, so enforcing will simply block them. Use this on a staging site.', 'agenttoll' )
 				. '</p></div>';
 		}
 
@@ -490,13 +510,18 @@ final class AgentToll_Admin {
 	 */
 	public function build_logs_csv( array $rows ): string {
 		$lines = array(
-			$this->csv_row( array( 'id', 'created_at_utc', 'status', 'post_id', 'resource', 'amount', 'user_agent' ) ),
+			$this->csv_row( array( 'id', 'created_at_utc', 'mode', 'status', 'post_id', 'resource', 'amount', 'user_agent' ) ),
 		);
 		foreach ( $rows as $row ) {
+			$row_mode = (string) ( $row->mode ?? '' );
+			if ( '' === $row_mode ) {
+				$row_mode = AgentToll_Logger::STATUS_MONITORED === $row->status ? 'monitor' : 'enforce';
+			}
 			$lines[] = $this->csv_row(
 				array(
 					(int) $row->id,
 					(string) $row->created_at,
+					$row_mode,
 					(string) $row->status,
 					(int) $row->post_id,
 					(string) ( $row->resource ?? '' ),
@@ -506,6 +531,26 @@ final class AgentToll_Admin {
 			);
 		}
 		return implode( '', $lines );
+	}
+
+	/**
+	 * Multibyte-safe title truncation with a UTF-8 ellipsis.
+	 *
+	 * @param string $text      Input text.
+	 * @param int    $max_chars Maximum characters before ellipsis.
+	 */
+	public function truncate_text( string $text, int $max_chars = 40 ): string {
+		$clean = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $text ) ) );
+		if ( function_exists( 'mb_strlen' ) && function_exists( 'mb_substr' ) ) {
+			if ( mb_strlen( $clean, 'UTF-8' ) <= $max_chars ) {
+				return $clean;
+			}
+			return mb_substr( $clean, 0, $max_chars, 'UTF-8' ) . "\xe2\x80\xa6";
+		}
+		if ( strlen( $clean ) <= $max_chars ) {
+			return $clean;
+		}
+		return substr( $clean, 0, $max_chars ) . "\xe2\x80\xa6";
 	}
 
 	/**
@@ -721,6 +766,10 @@ final class AgentToll_Admin {
 								<option value="enforce" <?php selected( 'enforce', (string) ( $s['mode'] ?? 'monitor' ) ); ?>><?php esc_html_e( 'Enforce HTTP 402 payment', 'agenttoll' ); ?></option>
 							</select>
 							<p class="description"><?php esc_html_e( 'Fresh installs default to Monitor-only until a real settlement adapter is configured and tested.', 'agenttoll' ); ?></p>
+							<p><label>
+								<input type="checkbox" name="<?php echo esc_attr( $opt ); ?>[confirm_testnet_enforce]" value="1" <?php checked( 'enforce' === ( $s['mode'] ?? 'monitor' ) && 'testnet' === ( $s['x402_environment'] ?? 'testnet' ) ); ?> />
+								<?php esc_html_e( 'Confirm Enforce on testnet (real crawlers cannot pay testnet tokens, so enforcing will block them; use on a staging site)', 'agenttoll' ); ?>
+							</label></p>
 						</td>
 					</tr>
 					<tr>
@@ -865,6 +914,19 @@ final class AgentToll_Admin {
 						</td>
 					</tr>
 					<tr>
+						<th scope="row"><?php esc_html_e( 'Crawler categories', 'agenttoll' ); ?></th>
+						<td>
+							<?php foreach ( AgentToll_Settings::crawler_categories() as $cat_key => $cat_info ) : ?>
+								<p><label>
+									<input type="checkbox" name="<?php echo esc_attr( $opt ); ?>[category_<?php echo esc_attr( $cat_key ); ?>]" value="1" <?php checked( 1, (int) ( $s[ 'category_' . $cat_key ] ?? 1 ) ); ?> />
+									<strong><?php echo esc_html( $cat_info['label'] ); ?></strong>
+									(<code><?php echo esc_html( implode( ', ', $cat_info['tokens'] ) ); ?></code>)
+								</label><br />
+								<span class="description"><?php echo esc_html( $cat_info['help'] ); ?></span></p>
+							<?php endforeach; ?>
+						</td>
+					</tr>
+					<tr>
 						<th scope="row"><label for="agenttoll_blocked"><?php esc_html_e( 'Blocked AI user-agents', 'agenttoll' ); ?></label></th>
 						<td>
 							<textarea id="agenttoll_blocked" rows="8" cols="40" class="large-text code"
@@ -923,43 +985,56 @@ final class AgentToll_Admin {
 			<h2><?php esc_html_e( 'Recent AI Crawler Logs', 'agenttoll' ); ?></h2>
 			<p>
 				<?php
+				$paid_total = (int) $counts['paid'] + (int) $counts['settled'];
 				printf(
-					/* translators: 1: blocked count, 2: paid count */
-					esc_html__( 'Totals (last %3$d retained): %1$d blocked (402), %2$d paid (200).', 'agenttoll' ),
+					/* translators: 1: observed count, 2: 402 sent count, 3: paid count, 4: max retained rows */
+					esc_html__( 'Totals (last %4$d retained): %1$d observed (no 402 sent), %2$d 402 sent, %3$d paid (200).', 'agenttoll' ),
+					(int) $counts['monitored'],
 					(int) $counts['blocked'],
-					(int) $counts['paid'],
+					(int) $paid_total,
 					(int) AgentToll_Logger::MAX_ROWS
 				);
 				?>
 			</p>
 
-			<table class="widefat striped" style="max-width:1100px">
+			<table class="widefat striped" style="max-width:1180px">
 				<thead>
 					<tr>
-						<th style="width:170px"><?php esc_html_e( 'Timestamp', 'agenttoll' ); ?></th>
+						<th style="width:160px"><?php esc_html_e( 'Timestamp', 'agenttoll' ); ?></th>
 						<th><?php esc_html_e( 'User-Agent', 'agenttoll' ); ?></th>
 						<th style="width:200px"><?php esc_html_e( 'Post', 'agenttoll' ); ?></th>
-						<th style="width:140px"><?php esc_html_e( 'Resource', 'agenttoll' ); ?></th>
-						<th style="width:90px"><?php esc_html_e( 'Amount', 'agenttoll' ); ?></th>
-						<th style="width:110px"><?php esc_html_e( 'Status', 'agenttoll' ); ?></th>
+						<th style="width:130px"><?php esc_html_e( 'Resource', 'agenttoll' ); ?></th>
+						<th style="width:80px"><?php esc_html_e( 'Amount', 'agenttoll' ); ?></th>
+						<th style="width:100px"><?php esc_html_e( 'Mode', 'agenttoll' ); ?></th>
+						<th style="width:170px"><?php esc_html_e( 'Status', 'agenttoll' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>
 				<?php if ( empty( $logs ) ) : ?>
-					<tr><td colspan="6"><?php esc_html_e( 'No AI crawler requests logged yet.', 'agenttoll' ); ?></td></tr>
+					<tr><td colspan="7"><?php esc_html_e( 'No AI crawler requests logged yet.', 'agenttoll' ); ?></td></tr>
 				<?php else : ?>
 					<?php foreach ( $logs as $row ) : ?>
 						<?php
-						$paid    = AgentToll_Logger::STATUS_PAID === $row->status;
-						$post_id = (int) $row->post_id;
-						$when    = wp_date( 'Y-m-d H:i:s', (int) strtotime( $row->created_at . ' UTC' ) );
+						$is_monitored = AgentToll_Logger::STATUS_MONITORED === $row->status;
+						$is_paid      = AgentToll_Logger::STATUS_PAID === $row->status || AgentToll_Logger::STATUS_SETTLED === $row->status;
+						$row_mode     = (string) ( $row->mode ?? '' );
+						if ( '' === $row_mode ) {
+							$row_mode = $is_monitored ? 'monitor' : 'enforce';
+						}
+						$mode_label   = 'monitor' === $row_mode ? __( 'Monitor-only', 'agenttoll' ) : __( 'Enforce', 'agenttoll' );
+						$status_color = $is_paid ? '#1a7f37' : ( $is_monitored ? '#2271b1' : '#b32d2e' );
+						$status_label = $is_paid
+							? __( '200 Paid', 'agenttoll' )
+							: ( $is_monitored ? __( 'Observed (no 402 sent)', 'agenttoll' ) : __( '402 sent', 'agenttoll' ) );
+						$post_id      = (int) $row->post_id;
+						$when         = wp_date( 'Y-m-d H:i:s', (int) strtotime( $row->created_at . ' UTC' ) );
 						?>
 						<tr>
 							<td><?php echo esc_html( $when ); ?></td>
 							<td><code><?php echo esc_html( $row->user_agent ); ?></code></td>
 							<td>
 								<?php if ( $post_id > 0 && get_post( $post_id ) ) : ?>
-									<a href="<?php echo esc_url( (string) get_permalink( $post_id ) ); ?>">#<?php echo (int) $post_id; ?> <?php echo esc_html( wp_html_excerpt( get_the_title( $post_id ), 40, '...' ) ); ?></a>
+									<a href="<?php echo esc_url( (string) get_permalink( $post_id ) ); ?>">#<?php echo (int) $post_id; ?> <?php echo esc_html( $this->truncate_text( (string) get_the_title( $post_id ), 40 ) ); ?></a>
 								<?php elseif ( $post_id > 0 ) : ?>
 									#<?php echo (int) $post_id; ?>
 								<?php else : ?>
@@ -968,9 +1043,10 @@ final class AgentToll_Admin {
 							</td>
 							<td><code><?php echo esc_html( (string) ( $row->resource ?? '' ) ); ?></code></td>
 							<td><?php echo esc_html( (string) ( $row->amount ?? '' ) ); ?></td>
+							<td><?php echo esc_html( $mode_label ); ?></td>
 							<td>
-								<strong style="color:<?php echo $paid ? '#1a7f37' : '#b32d2e'; ?>">
-									<?php echo $paid ? esc_html__( '200 Paid', 'agenttoll' ) : esc_html__( '402 Blocked', 'agenttoll' ); ?>
+								<strong style="color:<?php echo esc_attr( $status_color ); ?>">
+									<?php echo esc_html( $status_label ); ?>
 								</strong>
 							</td>
 						</tr>

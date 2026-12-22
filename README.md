@@ -2,7 +2,7 @@
 
 **HTTP 402 micropayment middleware for WordPress.** Detects AI crawlers, blocks free scraping, and requires a payment token before serving post content, using open web standards (`HTTP 402 Payment Required` + `llms.txt`) instead of proprietary middlemen.
 
-> **Status: v0.3.1-beta — Testnet Beta (Base Sepolia, x402-first).** Mainnet stays **locked** behind `AGENTTOLL_ENABLE_MAINNET` in `wp-config.php`; AgentToll is currently a beta plugin verified on Base Sepolia testnet only (no real-money mainnet claims). Fresh installs default to **Monitor-only** mode (logs AI crawlers, no `402` challenges) until you configure **x402** (Base Sepolia USDC) and switch to **Enforce**. The `mock` adapter is disabled in production and only available when both `WP_DEBUG` and `AGENTTOLL_ALLOW_MOCK` are `true`. See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) and [Limitations](#limitations-read-before-deploying).
+> **Status: v0.3.2-beta - Testnet Beta (Base Sepolia, x402-first).** Mainnet stays **locked** behind `AGENTTOLL_ENABLE_MAINNET` in `wp-config.php`; AgentToll is currently a beta plugin verified on Base Sepolia testnet only (no real-money mainnet claims). Fresh installs default to **Monitor-only** mode (logs AI crawlers, no `402` challenges) until you configure **x402** (Base Sepolia USDC) and switch to **Enforce**. The `mock` adapter is disabled in production and only available when both `WP_DEBUG` and `AGENTTOLL_ALLOW_MOCK` are `true`. See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) and [Limitations](#limitations-read-before-deploying).
 
 - License: GPL-2.0-or-later
 - Requires: WordPress 6.0+, PHP 8.1+
