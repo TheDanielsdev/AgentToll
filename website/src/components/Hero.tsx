@@ -65,10 +65,10 @@ export const Hero: React.FC = () => {
     </div>
   );
 
-  const textBlock = (isDesktop: boolean) => (
+  const textBlock = (
     <div
-      data-textzone={isDesktop ? 'desktop' : 'mobile'}
-      className={isDesktop ? 'max-w-[460px] 2xl:max-w-[500px] text-left' : 'text-left'}
+      data-textzone="hero"
+      className="order-2 lg:order-none lg:absolute lg:bottom-3.5 lg:right-6 lg:z-10 lg:max-w-[460px] 2xl:max-w-[500px] text-left"
     >
       <p className="inline-flex items-center gap-1.5 font-mono text-[10.5px] px-2 py-0.5 mb-1.5 rounded-[2px] border border-[var(--amber)]/40 bg-[var(--amber)]/10 text-[var(--amber)]">
         <span className="w-1.5 h-1.5 rounded-full bg-[var(--amber)]" aria-hidden="true" />
@@ -109,26 +109,16 @@ export const Hero: React.FC = () => {
       <div className="crop-frame overflow-hidden">
         <CropMarks />
 
-        {/* Below 1024px: stack vertically — diagram, then headline/CTAs, then code panel */}
-        <div className="lg:hidden p-4 sm:p-6 flex flex-col gap-5">
-          <div className="border border-[var(--border)] bg-[#141416] rounded-[3px] aspect-[3/2] w-full overflow-hidden">
-            <HeroDiagram />
-          </div>
-          {textBlock(false)}
-          {codePanel}
-        </div>
-
-        {/* Desktop (>= 1024px): single relative container calc(100vh - 76px), min 600px */}
-        <div
-          className="hidden lg:block relative w-full overflow-hidden"
-          style={{ height: 'calc(100vh - 76px)', minHeight: '600px' }}
-        >
-          <div className="absolute inset-0">
+        <div className="p-4 sm:p-6 lg:p-0 flex flex-col gap-5 lg:block relative w-full overflow-hidden lg:h-[calc(100vh-76px)] lg:min-h-[600px]">
+          <div
+            data-hero-diagram
+            className="order-1 lg:order-none border border-[var(--border)] bg-[#141416] rounded-[3px] aspect-[3/2] w-full overflow-hidden lg:border-0 lg:bg-transparent lg:rounded-none lg:aspect-auto lg:h-full lg:absolute lg:inset-0"
+          >
             <HeroDiagram />
           </div>
 
-          <div className="absolute top-4 left-4 z-10">{codePanel}</div>
-          <div className="absolute bottom-3.5 right-6 z-10">{textBlock(true)}</div>
+          <div className="order-3 lg:order-none lg:absolute lg:top-4 lg:left-4 lg:z-10">{codePanel}</div>
+          {textBlock}
         </div>
       </div>
 
