@@ -668,6 +668,7 @@ final class AgentToll_Interceptor {
 	 * @param string $resource Resource.
 	 * @param string $amount Amount.
 	 * @param string $tx_hash Tx hash.
+	 * @param string $mode Operating mode.
 	 */
 	private function defer_log( string $ua, int $post_id, string $status, string $resource = '', string $amount = '', string $tx_hash = '', string $mode = '' ): void {
 		add_action(
