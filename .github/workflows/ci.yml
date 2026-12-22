@@ -21,6 +21,38 @@ jobs:
       - name: PHP Test Suite
         run: php tests/run.php
 
+  mojibake-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Scan source files for mojibake
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          exts = ('.php', '.js', '.ts', '.tsx', '.css', '.md', '.txt')
+          skip_dirs = {'vendor', 'node_modules', 'build', '.git'}
+          patterns = [
+              re.compile(rb'\xc3\xa2\xe2[\x80-\x84]'),
+              re.compile(rb'\xc3[\x82\x83][\xc2\x80-\xc3\xbf]'),
+              re.compile(rb'\xef\xbf\xbd'),
+          ]
+          hits = []
+          for root, dirs, files in os.walk('.'):
+              dirs[:] = [d for d in dirs if d not in skip_dirs]
+              for f in files:
+                  if not f.endswith(exts):
+                      continue
+                  p = os.path.join(root, f)
+                  with open(p, 'rb') as fh:
+                      for idx, line in enumerate(fh, 1):
+                          if any(pat.search(line) for pat in patterns):
+                              hits.append(f'{p}:{idx}')
+          if hits:
+              print('Mojibake detected:\n' + '\n'.join(hits), file=sys.stderr)
+              sys.exit(1)
+          print('No mojibake found.')
+          PY
+
   wp-standards:
     runs-on: ubuntu-latest
     steps:

@@ -116,4 +116,32 @@ final class AgentToll_CLI {
 
 		WP_CLI::success( 'Signing key rotated. All previously issued tokens are now invalid.' );
 	}
+
+	/**
+	 * Reconcile pending payments with the configured facilitator.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp agenttoll reconcile
+	 *
+	 * @param array<int, string>   $args       Positional args.
+	 * @param array<string, mixed> $assoc_args Assoc args.
+	 */
+	public function reconcile( array $args, array $assoc_args ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Required by WP-CLI command signature.
+		$payments = new AgentToll_Payments();
+		$before   = $payments->counts();
+		$verifier = new AgentToll_Payment_Verifier( $payments );
+		$verifier->reconcile_pending();
+		$after = $payments->counts();
+
+		WP_CLI::success(
+			sprintf(
+				'Reconciled pending payments. Pending before: %d, after: %d (settled: %d, failed: %d).',
+				(int) $before['pending'],
+				(int) $after['pending'],
+				(int) $after['settled'],
+				(int) $after['failed']
+			)
+		);
+	}
 }

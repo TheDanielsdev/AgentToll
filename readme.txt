@@ -48,3 +48,9 @@ Deleting AgentToll from WordPress removes all plugin options (`agenttoll_setting
 * Dedicated `{prefix}agenttoll_payments` ledger with atomic reserve-before-settle, idempotent same-resource re-delivery, and WP-Cron pending reconciliation.
 * Facilitator presets (`x402.org`, `PayAI`, `Circle`, `Coinbase CDP`, `Custom URL`) with `/supported` capability verification.
 * L402 gated as experimental behind `AGENTTOLL_EXPERIMENTAL`.
+
+== Frequently Asked Questions ==
+
+= How do I prevent page caches or CDNs from bypassing AgentToll? =
+
+UNVERIFIED guidance (not live-tested against each vendor): exclude AI crawler User-Agents (`GPTBot`, `ClaudeBot`, `PerplexityBot`, `CCBot`, `Bytespider`, `Amazonbot`, `anthropic-ai`) from full-page caching in LiteSpeed Cache (Do Not Cache User Agents), WP Rocket (Never Cache User Agent(s)), W3 Total Cache (Rejected user agents), or Cloudflare Cache Rules (Bypass cache). Then run `curl -i -A "GPTBot/1.0" https://yoursite.example/your-post/` (expect `402`) and `curl -i -A "Mozilla/5.0" https://yoursite.example/your-post/` (expect `200`).

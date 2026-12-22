@@ -150,6 +150,17 @@ class Mock_WPDB {
 		}
 		return null;
 	}
+	public function get_var( string $query ) {
+		if ( str_contains( $query, 'agenttoll_payments' ) && preg_match( "/status = 'pending'/", $query ) ) {
+			foreach ( $this->payments as $p ) {
+				if ( 'pending' === $p->status ) {
+					return $p->created_at;
+				}
+			}
+			return null;
+		}
+		return null;
+	}
 	public function get_results( string $query ): array {
 		if ( str_contains( $query, 'agenttoll_payments' ) && preg_match( "/status = 'pending'/", $query ) ) {
 			return array_values( array_filter( $this->payments, static fn( $p ) => 'pending' === $p->status ) );
@@ -1087,6 +1098,91 @@ AgentToll_Settings::flush_cache();
 assert_true( ! AgentToll_Settings::is_enforcing(), 'is_enforcing false when x402 payTo is missing' );
 AgentToll_Settings::migrate_on_upgrade();
 assert_same( 'monitor', AgentToll_Settings::get()['mode'], 'upgrade with enforce and missing payTo resets to monitor' );
+
+// ---- 13. Package 14: Admin polish, mojibake, L402 hide, legacy collapse, reconcile ----
+
+// 13a. No mojibake in plugin PHP files.
+$php_files = array_merge( array( __DIR__ . '/../agenttoll.php' ), glob( __DIR__ . '/../includes/*.php' ) ?: array() );
+$mojibake_hits = 0;
+foreach ( $php_files as $pf ) {
+	$raw = (string) file_get_contents( $pf );
+	if ( preg_match( '/\xC3\xA2\xE2[\x80-\x84]|\xC3[\x82\x83][\x80-\xBF]|\xEF\xBF\xBD/', $raw ) ) {
+		$mojibake_hits++;
+	}
+}
+assert_same( 0, $mojibake_hits, 'zero mojibake sequences in plugin PHP files' );
+
+// 13b. Minimal WP admin shims for render_page() and notices.
+if ( ! function_exists( 'settings_fields' ) ) { function settings_fields( string $g ): void {} }
+if ( ! function_exists( 'settings_errors' ) ) { function settings_errors( string $s = '' ): void {} }
+if ( ! function_exists( 'submit_button' ) ) { function submit_button( string $text = 'Save', string $type = 'primary', string $name = 'submit', bool $wrap = true ): void { echo '<button type="submit">' . htmlspecialchars( $text, ENT_QUOTES ) . '</button>'; } }
+if ( ! function_exists( 'wp_nonce_field' ) ) { function wp_nonce_field( string $a = '', string $n = '_wpnonce' ): void {} }
+if ( ! function_exists( 'checked' ) ) { function checked( $c, $cur = true, bool $echo = true ): string { $r = ( (string) $c === (string) $cur ) ? 'checked="checked"' : ''; if ( $echo ) { echo $r; } return $r; } }
+if ( ! function_exists( 'selected' ) ) { function selected( $s, $cur = true, bool $echo = true ): string { $r = ( (string) $s === (string) $cur ) ? 'selected="selected"' : ''; if ( $echo ) { echo $r; } return $r; } }
+if ( ! function_exists( 'esc_textarea' ) ) { function esc_textarea( string $t ): string { return htmlspecialchars( $t, ENT_QUOTES ); } }
+if ( ! function_exists( 'wp_html_excerpt' ) ) { function wp_html_excerpt( string $s, int $c, ?string $more = null ): string { return substr( $s, 0, $c ) . ( strlen( $s ) > $c ? (string) $more : '' ); } }
+if ( ! function_exists( 'wp_date' ) ) { function wp_date( string $f, ?int $ts = null ): string { return gmdate( $f, $ts ?? time() ); } }
+if ( ! function_exists( 'admin_url' ) ) { function admin_url( string $p = '' ): string { return 'https://example.test/wp-admin/' . ltrim( $p, '/' ); } }
+if ( ! function_exists( 'esc_html' ) ) { function esc_html( string $t ): string { return htmlspecialchars( $t, ENT_QUOTES ); } }
+if ( ! function_exists( 'esc_attr' ) ) { function esc_attr( string $t ): string { return htmlspecialchars( $t, ENT_QUOTES ); } }
+if ( ! function_exists( 'esc_url' ) ) { function esc_url( string $u ): string { return htmlspecialchars( $u, ENT_QUOTES ); } }
+if ( ! function_exists( 'esc_html__' ) ) { function esc_html__( string $t, string $d = 'default' ): string { return htmlspecialchars( $t, ENT_QUOTES ); } }
+if ( ! function_exists( 'esc_html_e' ) ) { function esc_html_e( string $t, string $d = 'default' ): void { echo htmlspecialchars( $t, ENT_QUOTES ); } }
+if ( ! function_exists( 'get_permalink' ) ) { function get_permalink( int $id = 0 ): string { return 'https://example.test/?p=' . $id; } }
+if ( ! function_exists( 'get_the_title' ) ) { function get_the_title( int $id = 0 ): string { return 'Sample Post #' . $id; } }
+
+// 13c. Oldest pending age + >10min warning + render_page checks.
+$GLOBALS['wpdb']->payments = array();
+$p14_payments              = new AgentToll_Payments();
+assert_true( null === $p14_payments->oldest_pending_age_seconds(), 'oldest_pending_age_seconds is null when no pending rows' );
+
+$GLOBALS['wpdb']->payments[] = (object) array(
+	'id'            => 901,
+	'created_at'    => gmdate( 'Y-m-d H:i:s', time() - 720 ),
+	'expires_at'    => gmdate( 'Y-m-d H:i:s', time() + 600 ),
+	'adapter'       => 'x402',
+	'proof_hash'    => hash( 'sha256', 'p14_pending_old' ),
+	'tx_hash'       => '',
+	'amount_atomic' => 5000,
+	'asset'         => '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
+	'network'       => 'eip155:84532',
+	'resource'      => 'post:1',
+	'receipt_json'  => '',
+	'status'        => AgentToll_Payments::STATUS_PENDING,
+);
+$old_age = $p14_payments->oldest_pending_age_seconds();
+assert_true( is_int( $old_age ) && $old_age >= 700, 'oldest_pending_age_seconds reports >=700s for 12-min-old pending row' );
+
+$p14_admin = new AgentToll_Admin( new AgentToll_Logger(), $p14_payments );
+ob_start();
+$p14_admin->admin_notices();
+$notices_html = (string) ob_get_clean();
+assert_true( str_contains( $notices_html, 'older than 10 minutes' ), 'admin notice warns when oldest pending row is >10 minutes old' );
+assert_true( str_contains( $notices_html, 'WP-Cron' ), 'admin pending warning explains WP-Cron traffic dependency' );
+
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['secret_key'] = str_repeat( 'a', 32 );
+AgentToll_Settings::flush_cache();
+
+ob_start();
+$p14_admin->render_page();
+$admin_html = (string) ob_get_clean();
+if ( AgentToll_Settings::is_experimental_allowed() ) {
+	assert_true( str_contains( $admin_html, 'L402 invoice URL' ), 'L402 invoice field shown when AGENTTOLL_EXPERIMENTAL is true' );
+} else {
+	assert_true( ! str_contains( $admin_html, 'L402 invoice URL' ), 'L402 invoice field hidden when AGENTTOLL_EXPERIMENTAL is false' );
+}
+assert_true( str_contains( $admin_html, 'Advanced: legacy token profile' ), 'legacy token profile is inside collapsed details section' );
+assert_true( str_contains( $admin_html, '<details' ), 'details element wraps legacy token profile' );
+assert_true( str_contains( $admin_html, 'Reconcile pending now' ), 'Reconcile pending now button rendered in admin' );
+assert_true( str_contains( $admin_html, 'Oldest pending:' ), 'oldest pending age displayed in admin' );
+assert_true( str_contains( $admin_html, '********************' ), 'ASCII mask used for secret signing key' );
+assert_true( ! str_contains( $admin_html, 'Choose how /verify validates' ), 'old /verify help text replaced' );
+
+// 13d. wp agenttoll reconcile CLI command.
+$GLOBALS['_wp_cli_output'] = array();
+$p14_cli                   = new AgentToll_CLI();
+$p14_cli->reconcile( array(), array() );
+assert_true( str_contains( implode( "\n", $GLOBALS['_wp_cli_output'] ), 'Reconciled pending payments' ), 'wp agenttoll reconcile outputs success summary' );
 
 // ---- Summary ----------------------------------------------------------------
 

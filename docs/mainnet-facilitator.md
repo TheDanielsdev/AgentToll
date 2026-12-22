@@ -1,6 +1,6 @@
 # Mainnet Facilitator Research & Due-Diligence
 
-> **Policy:** Mainnet stays **LOCKED** behind `AGENTTOLL_ENABLE_MAINNET` in `wp-config.php` until `0.9.0`. AgentToll never stores private keysâ€”only the public `payTo` address.
+> **Policy:** Mainnet stays **LOCKED** behind `AGENTTOLL_ENABLE_MAINNET` in `wp-config.php` until `0.9.0`. AgentToll never stores private keys -- only the public `payTo` address.
 
 ---
 
@@ -34,7 +34,7 @@
 ### PayAI Network
 - **Terms & Privacy:** <https://payai.network/terms-of-service> and <https://payai.network/privacy-policy>
 - **Fees (dated 2026-12-20; rates change daily — always read live `/pricing` or `/supported`):** Base (`eip155:8453`) `exact` EIP-3009 ≈ `$0.0014` per payment (`1.4` credits; live `/pricing` returned `$0.00137` for `eip3009` and `$0.00124` for `permit2`); `1,000` free credits per receiving wallet (`GET /free-credits?payTo=...`); testnets free (`0.00` credits); `$1 = 1,000` credits. On exhausted free credits without `AGENTTOLL_PAYAI_API_KEY_ID` + `AGENTTOLL_PAYAI_API_KEY_SECRET`, AgentToll fails closed (`503`) and shows a persistent admin notice with the `topUpUrl`.
-- **Uptime / Status:** Machine-readable `GET https://facilitator.payai.network/health` and `/discovery/stats` (no traditional status page documented â€” **UNKNOWN** SLA).
+- **Uptime / Status:** Machine-readable `GET https://facilitator.payai.network/health` and `/discovery/stats` (no traditional status page documented - **UNKNOWN** SLA).
 - **Supported Regions:** **UNKNOWN** (Delaware LLC; verify regional restrictions).
 - **Data Handling:** Receives `paymentPayload` (signed authorization + payer address) and `paymentRequirements` (`payTo`, `resource`, `amount`).
 - **Settlement Failure Reporting:** Synchronous HTTP error / `errorReason` in `/settle` response.

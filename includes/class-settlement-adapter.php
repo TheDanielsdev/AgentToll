@@ -902,7 +902,7 @@ final class AgentToll_L402_Adapter implements AgentToll_Settlement_Adapter, Agen
 	 * Label.
 	 */
 	public function label(): string {
-		return __( 'L402 (Lightning Network â€” Experimental)', 'agenttoll' );
+		return __( 'L402 (Lightning Network - Experimental)', 'agenttoll' );
 	}
 
 	/**
