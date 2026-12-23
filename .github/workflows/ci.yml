@@ -123,24 +123,33 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build release zip
         run: bash scripts/build-release.sh
-      - name: Verify zip entries and hygiene
+      - name: Verify zip entries, LF endings, and SHA256SUMS
         run: |
           python3 - <<'PY'
-          import glob, sys, zipfile
+          import glob, hashlib, zipfile
           zips = glob.glob('agenttoll-*.zip')
           assert len(zips) == 1, f'Expected 1 zip, got {zips}'
+          text_exts = ('.php', '.txt', '.md')
           with zipfile.ZipFile(zips[0]) as zf:
               names = zf.namelist()
-          assert names, 'Zip is empty'
-          forbidden = ('tests/', 'website/', '.env', '.sqlite', '.db', 'scripts/', 'docs/', 'node_modules/')
-          for n in names:
-              assert '\\' not in n, f'Backslash in zip entry: {n}'
-              assert n.startswith('agenttoll/'), f'Entry not under agenttoll/: {n}'
-              assert not any(f in n for f in forbidden), f'Dev/forbidden file in zip: {n}'
-          print(f'Verified {len(names)} entries in {zips[0]}')
+              assert names, 'Zip is empty'
+              forbidden = ('tests/', 'website/', '.env', '.sqlite', '.db', 'scripts/', 'docs/', 'node_modules/')
+              for n in names:
+                  assert '\\' not in n, f'Backslash in zip entry: {n}'
+                  assert n.startswith('agenttoll/'), f'Entry not under agenttoll/: {n}'
+                  assert not any(f in n for f in forbidden), f'Dev/forbidden file in zip: {n}'
+                  if n.endswith(text_exts) or n.endswith('/LICENSE'):
+                      data = zf.read(n)
+                      assert b'\r\n' not in data, f'CRLF line ending in zip text file: {n}'
+          digest = hashlib.sha256(open(zips[0], 'rb').read()).hexdigest()
+          with open('SHA256SUMS', 'w', encoding='utf-8') as f:
+              f.write(f'{digest}  {zips[0]}\n')
+          print(f'Verified {len(names)} LF-clean entries in {zips[0]} (sha256={digest})')
           PY
-      - name: Upload release zip artifact
+      - name: Upload release zip and SHA256SUMS
         uses: actions/upload-artifact@v4
         with:
           name: agenttoll-release-zip
-          path: agenttoll-*.zip
+          path: |
+            agenttoll-*.zip
+            SHA256SUMS

@@ -1333,12 +1333,19 @@ foreach ( $GLOBALS['_wp_actions']['shutdown'] ?? array() as $cb ) {
 $unv_rows = array_filter( $GLOBALS['wpdb']->rows, static fn( $r ) => AgentToll_Logger::STATUS_UNVERIFIABLE === $r->status );
 assert_true( count( $unv_rows ) >= 1, 'unverifiable search-bot request logged as unverifiable' );
 
-// 15d. Cloudflare admin notice shown when CF headers detected.
+// 15d. Cloudflare admin notice & Proxy/CDN diagnostics panel shown when CF headers detected.
 ob_start();
 $p14_admin->admin_notices();
 $cf_notice_html = (string) ob_get_clean();
 assert_true( str_contains( $cf_notice_html, 'Cloudflare proxy headers detected.' ), 'Cloudflare admin notice shown when CF headers present' );
 assert_true( str_contains( $cf_notice_html, 'cloudflare-cdn.md' ), 'Cloudflare admin notice links to CDN docs' );
+
+ob_start();
+$p14_admin->render_page();
+$diag_html = (string) ob_get_clean();
+assert_true( str_contains( $diag_html, 'Proxy &amp; CDN Diagnostics' ), 'diagnostics panel heading rendered' );
+assert_true( str_contains( $diag_html, 'Resolved client IP' ), 'diagnostics panel shows resolved client IP' );
+assert_true( str_contains( $diag_html, 'Untrusted proxy headers ignored' ), 'diagnostics panel flags untrusted proxy headers' );
 
 unset( $_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_CF_CONNECTING_IP'], $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_CF_RAY'] );
 

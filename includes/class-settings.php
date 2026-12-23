@@ -130,7 +130,7 @@ final class AgentToll_Settings {
 
 		$ranges = array();
 		// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Fetches Cloudflare's published proxy CIDR list (not scripts/assets) when Cloudflare trusted-proxy preset is enabled.
-		$urls   = array( 'https://www.cloudflare.com/ips-v4', 'https://www.cloudflare.com/ips-v6' );
+		$urls = array( 'https://www.cloudflare.com/ips-v4', 'https://www.cloudflare.com/ips-v6' );
 		foreach ( $urls as $url ) {
 			$res = wp_safe_remote_get(
 				$url,

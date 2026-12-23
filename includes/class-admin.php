@@ -1155,6 +1155,30 @@ final class AgentToll_Admin {
 					<?php submit_button( __( 'Reconcile pending now', 'agenttoll' ), 'secondary', 'submit', false ); ?>
 				</form>
 			</div>
+
+			<h3><?php esc_html_e( 'Proxy & CDN Diagnostics', 'agenttoll' ); ?></h3>
+			<?php
+			$diag_ip     = AgentToll_Settings::resolve_client_ip();
+			$diag_ranges = AgentToll_Settings::trusted_proxy_ranges();
+			$diag_remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) ) : '';
+			$diag_cf_ip  = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) : '';
+			$diag_xff    = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) : '';
+			$diag_cf_ray = isset( $_SERVER['HTTP_CF_RAY'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_CF_RAY'] ) ) : '';
+			$diag_trust  = $diag_ip['trusted_proxy']
+				? __( 'Trusted proxy matched', 'agenttoll' )
+				: ( $diag_ip['proxy_untrusted'] ? __( 'Untrusted proxy headers ignored (fail-open for search bots)', 'agenttoll' ) : __( 'Direct connection (REMOTE_ADDR)', 'agenttoll' ) );
+			?>
+			<table class="widefat striped" style="max-width:760px;margin-top:8px">
+				<tbody>
+					<tr><th style="width:220px"><?php esc_html_e( 'Resolved client IP', 'agenttoll' ); ?></th><td><code><?php echo esc_html( '' !== $diag_ip['ip'] ? $diag_ip['ip'] : '(none)' ); ?></code></td></tr>
+					<tr><th><?php esc_html_e( 'Proxy trust status', 'agenttoll' ); ?></th><td><?php echo esc_html( $diag_trust ); ?></td></tr>
+					<tr><th><?php esc_html_e( 'Trusted proxy ranges loaded', 'agenttoll' ); ?></th><td><?php echo (int) count( $diag_ranges ); ?></td></tr>
+					<tr><th><?php esc_html_e( 'REMOTE_ADDR', 'agenttoll' ); ?></th><td><code><?php echo esc_html( '' !== $diag_remote ? $diag_remote : '(unset)' ); ?></code></td></tr>
+					<tr><th><?php esc_html_e( 'CF-Connecting-IP', 'agenttoll' ); ?></th><td><code><?php echo esc_html( '' !== $diag_cf_ip ? $diag_cf_ip : '(unset)' ); ?></code></td></tr>
+					<tr><th><?php esc_html_e( 'X-Forwarded-For', 'agenttoll' ); ?></th><td><code><?php echo esc_html( '' !== $diag_xff ? $diag_xff : '(unset)' ); ?></code></td></tr>
+					<tr><th><?php esc_html_e( 'CF-RAY', 'agenttoll' ); ?></th><td><code><?php echo esc_html( '' !== $diag_cf_ray ? $diag_cf_ray : '(unset)' ); ?></code></td></tr>
+				</tbody>
+			</table>
 		</div>
 		<?php
 	}
