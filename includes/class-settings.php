@@ -81,6 +81,8 @@ final class AgentToll_Settings {
 			'protect_feeds_search'       => 1,
 			'single_use_tokens'          => 0,
 			'delete_ledger_on_uninstall' => 0,
+			'trusted_proxy_preset'       => 'none',
+			'trusted_proxy_cidrs'        => array(),
 		);
 	}
 
@@ -104,6 +106,173 @@ final class AgentToll_Settings {
 	 */
 	public static function is_mainnet_allowed(): bool {
 		return defined( 'AGENTTOLL_ENABLE_MAINNET' ) && AGENTTOLL_ENABLE_MAINNET;
+	}
+
+	/**
+	 * Fetch and cache Cloudflare's published IPv4 and IPv6 ranges.
+	 *
+	 * @param bool $force_refresh Bypass transient cache.
+	 * @return string[]
+	 */
+	public static function cloudflare_ip_ranges( bool $force_refresh = false ): array {
+		$cache_key = 'agenttoll_cloudflare_ips';
+		if ( ! $force_refresh ) {
+			$cached = get_transient( $cache_key );
+			if ( is_array( $cached ) ) {
+				/**
+				 * Filter Cloudflare IP ranges used for trusted proxy matching.
+				 *
+				 * @param string[] $cached Cached CIDR list.
+				 */
+				return (array) apply_filters( 'agenttoll_cloudflare_ip_ranges', $cached );
+			}
+		}
+
+		$ranges = array();
+		foreach ( array( 'https://www.cloudflare.com/ips-v4', 'https://www.cloudflare.com/ips-v6' ) as $url ) {
+			$res = wp_safe_remote_get(
+				$url,
+				array(
+					'timeout'     => 5,
+					'redirection' => 0,
+				)
+			);
+			if ( ! is_wp_error( $res ) && 200 === (int) wp_remote_retrieve_response_code( $res ) ) {
+				$lines = preg_split( '/\r?\n/', trim( (string) wp_remote_retrieve_body( $res ) ) );
+				if ( is_array( $lines ) ) {
+					foreach ( $lines as $line ) {
+						$cidr = trim( $line );
+						if ( '' !== $cidr ) {
+							$ranges[] = $cidr;
+						}
+					}
+				}
+			}
+		}
+
+		if ( ! empty( $ranges ) ) {
+			set_transient( $cache_key, $ranges, 43200 );
+		}
+
+		/**
+		 * Filter Cloudflare IP ranges used for trusted proxy matching.
+		 *
+		 * @param string[] $ranges CIDR list.
+		 */
+		return (array) apply_filters( 'agenttoll_cloudflare_ip_ranges', $ranges );
+	}
+
+	/**
+	 * Configured trusted proxy CIDR ranges.
+	 *
+	 * @return string[]
+	 */
+	public static function trusted_proxy_ranges(): array {
+		$s      = self::get();
+		$preset = (string) ( $s['trusted_proxy_preset'] ?? 'none' );
+		$ranges = array();
+		if ( 'cloudflare' === $preset ) {
+			$ranges = self::cloudflare_ip_ranges();
+		} elseif ( 'custom' === $preset ) {
+			$ranges = array_values( array_filter( array_map( 'strval', (array) ( $s['trusted_proxy_cidrs'] ?? array() ) ) ) );
+		}
+
+		/**
+		 * Filter trusted proxy CIDR ranges.
+		 *
+		 * @param string[]            $ranges CIDR list.
+		 * @param array<string,mixed> $s      Plugin settings.
+		 */
+		return (array) apply_filters( 'agenttoll_trusted_proxy_ranges', $ranges, $s );
+	}
+
+	/**
+	 * Check whether an IPv4 or IPv6 address falls inside a CIDR range.
+	 *
+	 * @param string $ip   Client or proxy IP.
+	 * @param string $cidr CIDR range (e.g. 104.16.0.0/13 or 2400:cb00::/32).
+	 */
+	public static function ip_in_cidr( string $ip, string $cidr ): bool {
+		if ( ! str_contains( $cidr, '/' ) ) {
+			return false !== filter_var( $cidr, FILTER_VALIDATE_IP ) && $ip === $cidr;
+		}
+		list( $subnet, $bits_str ) = explode( '/', $cidr, 2 );
+		$ip_bin                    = @inet_pton( $ip );
+		$sub_bin                   = @inet_pton( trim( $subnet ) );
+		if ( false === $ip_bin || false === $sub_bin || strlen( $ip_bin ) !== strlen( $sub_bin ) ) {
+			return false;
+		}
+		$max_bits = strlen( $ip_bin ) * 8;
+		if ( ! ctype_digit( trim( $bits_str ) ) ) {
+			return false;
+		}
+		$bits = (int) trim( $bits_str );
+		if ( $bits < 0 || $bits > $max_bits ) {
+			return false;
+		}
+		$bytes = intdiv( $bits, 8 );
+		$rem   = $bits % 8;
+		if ( $bytes > 0 && substr( $ip_bin, 0, $bytes ) !== substr( $sub_bin, 0, $bytes ) ) {
+			return false;
+		}
+		if ( $rem > 0 ) {
+			$mask = ( 0xFF << ( 8 - $rem ) ) & 0xFF;
+			if ( ( ord( $ip_bin[ $bytes ] ) & $mask ) !== ( ord( $sub_bin[ $bytes ] ) & $mask ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Resolve the real client IP, honouring proxy headers only when REMOTE_ADDR is a trusted proxy.
+	 *
+	 * @return array{ip:string,trusted_proxy:bool,proxy_untrusted:bool}
+	 */
+	public static function resolve_client_ip(): array {
+		$remote_raw = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) ) ) : '';
+		$remote     = ( '' !== $remote_raw && false !== filter_var( $remote_raw, FILTER_VALIDATE_IP ) ) ? $remote_raw : '';
+
+		$cf_ip   = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) ) : '';
+		$xff     = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) ) : '';
+		$cf_ray  = isset( $_SERVER['HTTP_CF_RAY'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_CF_RAY'] ) ) ) : '';
+		$has_hdr = ( '' !== $cf_ip || '' !== $xff || '' !== $cf_ray );
+
+		$is_trusted = false;
+		if ( '' !== $remote ) {
+			foreach ( self::trusted_proxy_ranges() as $cidr ) {
+				if ( self::ip_in_cidr( $remote, (string) $cidr ) ) {
+					$is_trusted = true;
+					break;
+				}
+			}
+		}
+
+		if ( $is_trusted ) {
+			if ( '' !== $cf_ip && false !== filter_var( $cf_ip, FILTER_VALIDATE_IP ) ) {
+				return array(
+					'ip'              => $cf_ip,
+					'trusted_proxy'   => true,
+					'proxy_untrusted' => false,
+				);
+			}
+			if ( '' !== $xff ) {
+				$first = trim( explode( ',', $xff )[0] );
+				if ( '' !== $first && false !== filter_var( $first, FILTER_VALIDATE_IP ) ) {
+					return array(
+						'ip'              => $first,
+						'trusted_proxy'   => true,
+						'proxy_untrusted' => false,
+					);
+				}
+			}
+		}
+
+		return array(
+			'ip'              => $remote,
+			'trusted_proxy'   => $is_trusted,
+			'proxy_untrusted' => $has_hdr && ! $is_trusted,
+		);
 	}
 
 	/**

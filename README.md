@@ -163,6 +163,12 @@ curl -i -A "GPTBot/1.0"   https://yoursite.example/your-post/   # Expect HTTP 40
 curl -i -A "Mozilla/5.0"  https://yoursite.example/your-post/   # Expect HTTP 200 (cached or origin)
 ```
 
+## Using AgentToll behind Cloudflare or another CDN
+
+- **Edge rules take precedence:** Cloudflare WAF, Bot Fight Mode, and AI Crawl Control run before WordPress. If the edge returns `403`, AgentToll never sees the request. To charge a crawler in AgentToll, it must be **allowed at the edge** and set to **Bypass cache** (UNVERIFIED).
+- **Real client IP:** AgentToll ignores `CF-Connecting-IP` and `X-Forwarded-For` unless `REMOTE_ADDR` matches a configured trusted proxy (**Settings -> AgentToll -> Trusted proxy / CDN**, including a **Cloudflare** preset that caches `ips-v4` / `ips-v6`). If proxy headers are present from an untrusted `REMOTE_ADDR`, Googlebot/Bingbot reverse-DNS checks fail open (`unverifiable`).
+- **Cloudflare native tools:** Cloudflare offers its own edge AI Crawl Control and Pay Per Crawl (<https://developers.cloudflare.com/ai-crawl-control/>, <https://blog.cloudflare.com/introducing-pay-per-crawl/>). See [docs/cloudflare-cdn.md](docs/cloudflare-cdn.md) for details.
+
 ## Tests & WP-CLI
 
 ```bash

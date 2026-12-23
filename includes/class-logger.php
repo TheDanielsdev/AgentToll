@@ -14,11 +14,12 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 final class AgentToll_Logger {
 
-	public const STATUS_BLOCKED   = 'blocked';
-	public const STATUS_PAID      = 'paid';
-	public const STATUS_SETTLED   = 'settled';
-	public const STATUS_MONITORED = 'monitored';
-	public const MAX_ROWS         = 500;
+	public const STATUS_BLOCKED      = 'blocked';
+	public const STATUS_PAID         = 'paid';
+	public const STATUS_SETTLED      = 'settled';
+	public const STATUS_MONITORED    = 'monitored';
+	public const STATUS_UNVERIFIABLE = 'unverifiable';
+	public const MAX_ROWS            = 500;
 
 	/**
 	 * Table.
@@ -112,7 +113,7 @@ final class AgentToll_Logger {
 	/**
 	 * Counts.
 	 *
-	 * @return array{blocked:int,paid:int,settled:int,monitored:int}
+	 * @return array{blocked:int,paid:int,settled:int,monitored:int,unverifiable:int}
 	 */
 	public function counts(): array {
 		global $wpdb;
@@ -121,10 +122,11 @@ final class AgentToll_Logger {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom plugin log table; uncached by design.
 		$rows   = $wpdb->get_results( "SELECT status, COUNT(*) AS n FROM {$table} GROUP BY status" );
 		$counts = array(
-			'blocked'   => 0,
-			'paid'      => 0,
-			'settled'   => 0,
-			'monitored' => 0,
+			'blocked'      => 0,
+			'paid'         => 0,
+			'settled'      => 0,
+			'monitored'    => 0,
+			'unverifiable' => 0,
 		);
 		foreach ( (array) $rows as $row ) {
 			if ( isset( $counts[ $row->status ] ) ) {

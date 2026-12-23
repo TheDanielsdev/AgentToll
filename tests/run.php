@@ -1287,6 +1287,61 @@ foreach ( array( $accent_title, $yoruba_title, $emoji_title ) as $mb_title ) {
 	}
 }
 
+// ---- 15. Package 16: Trusted proxy IP, search-bot fail-open, Cloudflare notice --
+
+// 15a. Untrusted proxy ignores spoofed CF-Connecting-IP / X-Forwarded-For.
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['trusted_proxy_preset'] = 'none';
+AgentToll_Settings::flush_cache();
+$_SERVER['REMOTE_ADDR']           = '198.51.100.5';
+$_SERVER['HTTP_CF_CONNECTING_IP'] = '203.0.113.99';
+$_SERVER['HTTP_X_FORWARDED_FOR']  = '203.0.113.88';
+$_SERVER['HTTP_CF_RAY']           = 'abc123-DFW';
+$ip_untrusted = AgentToll_Settings::resolve_client_ip();
+assert_same( '198.51.100.5', $ip_untrusted['ip'], 'untrusted source ignores spoofed proxy headers' );
+assert_true( ! $ip_untrusted['trusted_proxy'] && $ip_untrusted['proxy_untrusted'], 'flags proxy_untrusted when proxy headers come from untrusted REMOTE_ADDR' );
+
+// 15b. Trusted Cloudflare proxy resolves CF-Connecting-IP (IPv4 & IPv6 CIDR).
+assert_true( AgentToll_Settings::ip_in_cidr( '104.16.0.1', '104.16.0.0/13' ), 'IPv4 CIDR match works' );
+assert_true( AgentToll_Settings::ip_in_cidr( '2400:cb00:2048::1', '2400:cb00::/32' ), 'IPv6 CIDR match works' );
+assert_true( ! AgentToll_Settings::ip_in_cidr( '198.51.100.5', '104.16.0.0/13' ), 'non-matching IPv4 rejected by CIDR' );
+
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['trusted_proxy_preset'] = 'cloudflare';
+$GLOBALS['_wp_transients']['agenttoll_cloudflare_ips']                       = array( '104.16.0.0/13', '2400:cb00::/32' );
+AgentToll_Settings::flush_cache();
+$_SERVER['REMOTE_ADDR'] = '104.16.0.5';
+$ip_trusted             = AgentToll_Settings::resolve_client_ip();
+assert_same( '203.0.113.99', $ip_trusted['ip'], 'trusted Cloudflare proxy resolves CF-Connecting-IP' );
+assert_true( $ip_trusted['trusted_proxy'] && ! $ip_trusted['proxy_untrusted'], 'trusted proxy clears proxy_untrusted flag' );
+
+// 15c. Fail open for search engines when proxy is untrusted + log unverifiable.
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['trusted_proxy_preset'] = 'none';
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['verify_search_bots']   = 1;
+AgentToll_Settings::flush_cache();
+$_SERVER['REMOTE_ADDR'] = '198.51.100.5';
+$GLOBALS['wpdb']->rows  = array();
+$p16_logger             = new AgentToll_Logger();
+$p16_interceptor        = new AgentToll_Interceptor( new AgentToll_Payment_Verifier( $p14_payments ), $p16_logger );
+$should_ref             = new ReflectionMethod( AgentToll_Interceptor::class, 'should_challenge_ua' );
+$should_ref->setAccessible( true );
+$p16_allowed = $should_ref->invoke( $p16_interceptor, 'Googlebot/2.1', AgentToll_Settings::get() );
+assert_true( ! $p16_allowed, 'Googlebot fails open when proxy headers come from untrusted REMOTE_ADDR' );
+
+// Trigger shutdown action logged unverifiable row.
+foreach ( $GLOBALS['_wp_actions']['shutdown'] ?? array() as $cb ) {
+	$cb();
+}
+$unv_rows = array_filter( $GLOBALS['wpdb']->rows, static fn( $r ) => AgentToll_Logger::STATUS_UNVERIFIABLE === $r->status );
+assert_true( count( $unv_rows ) >= 1, 'unverifiable search-bot request logged as unverifiable' );
+
+// 15d. Cloudflare admin notice shown when CF headers detected.
+ob_start();
+$p14_admin->admin_notices();
+$cf_notice_html = (string) ob_get_clean();
+assert_true( str_contains( $cf_notice_html, 'Cloudflare proxy headers detected.' ), 'Cloudflare admin notice shown when CF headers present' );
+assert_true( str_contains( $cf_notice_html, 'cloudflare-cdn.md' ), 'Cloudflare admin notice links to CDN docs' );
+
+unset( $_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_CF_CONNECTING_IP'], $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_CF_RAY'] );
+
 // ---- Summary ----------------------------------------------------------------
 
 echo "Tests passed: {$passed}, failed: {$failed}\n";
