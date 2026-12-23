@@ -13,7 +13,7 @@
 
 ## Release Artifact
 - **File:** `agenttoll-0.3.2-beta.zip` (14 files under `agenttoll/`)
-- **SHA-256:** `6CBF1A58F0D58651C40B32ABAFA4669791C4BFCB37E6B43CF9CFFFE4E64A1DDA`
+- **SHA-256:** `736EFC40ACCE267F161F40BBB030129A3055E27D56D5094FBE9ECE8C1D729CF2`
 
 ## What Is Verified (Base Sepolia `eip155:84532`)
 - **x402.org Facilitator (`https://x402.org/facilitator`):**

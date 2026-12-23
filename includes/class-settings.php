@@ -129,7 +129,9 @@ final class AgentToll_Settings {
 		}
 
 		$ranges = array();
-		foreach ( array( 'https://www.cloudflare.com/ips-v4', 'https://www.cloudflare.com/ips-v6' ) as $url ) {
+		// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Fetches Cloudflare's published proxy CIDR list (not scripts/assets) when Cloudflare trusted-proxy preset is enabled.
+		$urls   = array( 'https://www.cloudflare.com/ips-v4', 'https://www.cloudflare.com/ips-v6' );
+		foreach ( $urls as $url ) {
 			$res = wp_safe_remote_get(
 				$url,
 				array(
@@ -197,8 +199,12 @@ final class AgentToll_Settings {
 			return false !== filter_var( $cidr, FILTER_VALIDATE_IP ) && $ip === $cidr;
 		}
 		list( $subnet, $bits_str ) = explode( '/', $cidr, 2 );
-		$ip_bin                    = @inet_pton( $ip );
-		$sub_bin                   = @inet_pton( trim( $subnet ) );
+		$subnet                    = trim( $subnet );
+		if ( false === filter_var( $ip, FILTER_VALIDATE_IP ) || false === filter_var( $subnet, FILTER_VALIDATE_IP ) ) {
+			return false;
+		}
+		$ip_bin  = inet_pton( $ip );
+		$sub_bin = inet_pton( $subnet );
 		if ( false === $ip_bin || false === $sub_bin || strlen( $ip_bin ) !== strlen( $sub_bin ) ) {
 			return false;
 		}

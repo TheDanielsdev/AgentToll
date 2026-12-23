@@ -535,7 +535,7 @@ final class AgentToll_Payment_Verifier {
 		$resolved = AgentToll_Settings::resolve_client_ip();
 		$ip       = '' !== $resolved['ip'] ? $resolved['ip'] : 'unknown';
 		$key      = 'agenttoll_rl_' . md5( $ip );
-		$count = (int) get_transient( $key );
+		$count    = (int) get_transient( $key );
 		if ( $count >= $rpm ) {
 			return new WP_Error(
 				'agenttoll_rate_limited',
