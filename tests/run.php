@@ -1193,17 +1193,31 @@ $p15_logger            = new AgentToll_Logger();
 $p15_logger->log( 'GPTBot/1.0', 1, AgentToll_Logger::STATUS_MONITORED, 'post:1', '0.005', '', 'monitor' );
 $p15_logger->log( 'ClaudeBot/1.0', 1, AgentToll_Logger::STATUS_BLOCKED, 'post:1', '0.005', '', 'enforce' );
 $p15_logger->log( 'PerplexityBot/1.0', 1, AgentToll_Logger::STATUS_SETTLED, 'post:1', '0.005', '0xabc', 'enforce' );
+// Legacy row from older version (no mode recorded).
+$GLOBALS['wpdb']->rows[] = (object) array(
+	'id'         => 999,
+	'created_at' => gmdate( 'Y-m-d H:i:s' ),
+	'user_agent' => 'CCBot/2.0',
+	'post_id'    => 1,
+	'resource'   => 'post:1',
+	'amount'     => '0.005',
+	'tx_hash'    => '',
+	'status'     => AgentToll_Logger::STATUS_MONITORED,
+	'mode'       => '',
+);
 
 $p15_counts = $p15_logger->counts();
-assert_same( 1, $p15_counts['monitored'], 'logger counts 1 monitored row' );
+assert_same( 2, $p15_counts['monitored'], 'logger counts 2 monitored rows (including legacy)' );
 assert_same( 1, $p15_counts['blocked'], 'logger counts 1 blocked row' );
 assert_same( 1, $p15_counts['settled'], 'logger counts 1 settled row' );
 
 ob_start();
 $p14_admin->render_page();
 $p15_html = (string) ob_get_clean();
-assert_true( str_contains( $p15_html, '1 observed (no 402 sent), 1 402 sent, 1 paid (200)' ), 'totals line matches row counts across monitor, blocked, and settled' );
+assert_true( str_contains( $p15_html, '2 observed (no 402 sent), 1 402 sent, 1 paid (200)' ), 'totals line matches row counts across monitor, blocked, and settled' );
 assert_true( str_contains( $p15_html, 'Observed (no 402 sent)' ), 'monitor row labeled Observed (no 402 sent)' );
+assert_true( str_contains( $p15_html, 'Observed (older version)' ), 'legacy row with unknown mode labeled Observed (older version)' );
+assert_true( str_contains( $p15_html, 'Unknown (older version)' ), 'legacy row mode labeled Unknown (older version)' );
 assert_true( str_contains( $p15_html, '402 sent' ), 'enforce blocked row labeled 402 sent' );
 assert_true( str_contains( $p15_html, '200 Paid' ), 'settled row labeled 200 Paid' );
 assert_true( str_contains( $p15_html, 'Monitor-only' ), 'monitor mode shown on row' );

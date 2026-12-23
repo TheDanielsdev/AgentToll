@@ -1017,17 +1017,26 @@ final class AgentToll_Admin {
 						<?php
 						$is_monitored = AgentToll_Logger::STATUS_MONITORED === $row->status;
 						$is_paid      = AgentToll_Logger::STATUS_PAID === $row->status || AgentToll_Logger::STATUS_SETTLED === $row->status;
-						$row_mode     = (string) ( $row->mode ?? '' );
-						if ( '' === $row_mode ) {
-							$row_mode = $is_monitored ? 'monitor' : 'enforce';
+						$raw_mode     = (string) ( $row->mode ?? '' );
+						if ( 'monitor' === $raw_mode ) {
+							$mode_label = __( 'Monitor-only', 'agenttoll' );
+						} elseif ( 'enforce' === $raw_mode ) {
+							$mode_label = __( 'Enforce', 'agenttoll' );
+						} else {
+							$mode_label = __( 'Unknown (older version)', 'agenttoll' );
 						}
-						$mode_label   = 'monitor' === $row_mode ? __( 'Monitor-only', 'agenttoll' ) : __( 'Enforce', 'agenttoll' );
-						$status_color = $is_paid ? '#1a7f37' : ( $is_monitored ? '#2271b1' : '#b32d2e' );
-						$status_label = $is_paid
-							? __( '200 Paid', 'agenttoll' )
-							: ( $is_monitored ? __( 'Observed (no 402 sent)', 'agenttoll' ) : __( '402 sent', 'agenttoll' ) );
-						$post_id      = (int) $row->post_id;
-						$when         = wp_date( 'Y-m-d H:i:s', (int) strtotime( $row->created_at . ' UTC' ) );
+						$status_color = $is_paid ? '#1a7f37' : ( ( $is_monitored || '' === $raw_mode ) ? '#2271b1' : '#b32d2e' );
+						if ( $is_paid ) {
+							$status_label = __( '200 Paid', 'agenttoll' );
+						} elseif ( '' === $raw_mode ) {
+							$status_label = __( 'Observed (older version)', 'agenttoll' );
+						} elseif ( $is_monitored ) {
+							$status_label = __( 'Observed (no 402 sent)', 'agenttoll' );
+						} else {
+							$status_label = __( '402 sent', 'agenttoll' );
+						}
+						$post_id = (int) $row->post_id;
+						$when    = wp_date( 'Y-m-d H:i:s', (int) strtotime( $row->created_at . ' UTC' ) );
 						?>
 						<tr>
 							<td><?php echo esc_html( $when ); ?></td>
