@@ -256,6 +256,11 @@ final class AgentToll_Admin {
 		$network    = sanitize_text_field( (string) ( $input['x402_network'] ?? $existing['x402_network'] ?? 'eip155:84532' ) );
 		$net_assets = AgentToll_Settings::x402_asset_for( $network );
 
+		$proxy_preset = isset( $input['trusted_proxy_preset'] ) ? sanitize_key( (string) $input['trusted_proxy_preset'] ) : (string) ( $existing['trusted_proxy_preset'] ?? 'none' );
+		if ( ! in_array( $proxy_preset, array( 'none', 'cloudflare', 'custom' ), true ) ) {
+			$proxy_preset = 'none';
+		}
+
 		if ( '' !== $facilitator && function_exists( 'update_option' ) ) {
 			$cap = ( new AgentToll_X402_Adapter() )->check_supported( $facilitator, $network, $auth_mode );
 			update_option( 'agenttoll_facilitator_status', $cap );
@@ -298,6 +303,11 @@ final class AgentToll_Admin {
 		$network    = sanitize_text_field( (string) ( $input['x402_network'] ?? $existing['x402_network'] ?? 'eip155:84532' ) );
 		$net_assets = AgentToll_Settings::x402_asset_for( $network );
 
+		$proxy_preset = isset( $input['trusted_proxy_preset'] ) ? sanitize_key( (string) $input['trusted_proxy_preset'] ) : (string) ( $existing['trusted_proxy_preset'] ?? 'none' );
+		if ( ! in_array( $proxy_preset, array( 'none', 'cloudflare', 'custom' ), true ) ) {
+			$proxy_preset = 'none';
+		}
+
 		return array(
 			'enabled'                    => empty( $input['enabled'] ) ? 0 : 1,
 			'mode'                       => $mode,
@@ -330,6 +340,8 @@ final class AgentToll_Admin {
 			'protect_feeds_search'       => empty( $input['protect_feeds_search'] ) ? 0 : 1,
 			'single_use_tokens'          => empty( $input['single_use_tokens'] ) ? 0 : 1,
 			'delete_ledger_on_uninstall' => empty( $input['delete_ledger_on_uninstall'] ) ? 0 : 1,
+			'trusted_proxy_preset'       => $proxy_preset,
+			'trusted_proxy_cidrs'        => $this->sanitize_list( $input['trusted_proxy_cidrs'] ?? array() ),
 		);
 	}
 
@@ -418,6 +430,17 @@ final class AgentToll_Admin {
 					(int) $mins
 				)
 				. '</p></div>';
+		}
+
+		$cf_detected = ! empty( $_SERVER['HTTP_CF_RAY'] ) || ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) || (int) get_option( 'agenttoll_cloudflare_detected', 0 ) > 0;
+		if ( $cf_detected ) {
+			echo '<div class="notice notice-info"><p><strong>'
+				. esc_html__( 'Cloudflare proxy headers detected.', 'agenttoll' )
+				. '</strong> '
+				. esc_html__( 'Edge rules (AI Crawl Control, WAF, Bot Fight Mode) run before AgentToll; to charge a crawler through AgentToll it must be allowed at the edge, and its pages must bypass the cache.', 'agenttoll' )
+				. ' <a href="https://github.com/TheDanielsdev/AgentToll/blob/master/docs/cloudflare-cdn.md" target="_blank" rel="noopener noreferrer">'
+				. esc_html__( 'Read Cloudflare & CDN guide', 'agenttoll' )
+				. '</a></p></div>';
 		}
 	}
 
@@ -942,6 +965,19 @@ final class AgentToll_Admin {
 							<p class="description"><?php esc_html_e( 'Always allowed free; checked before the blocklist.', 'agenttoll' ); ?></p>
 						</td>
 					</tr>
+					<tr>
+						<th scope="row"><label for="agenttoll_proxy_preset"><?php esc_html_e( 'Trusted proxy / CDN', 'agenttoll' ); ?></label></th>
+						<td>
+							<select id="agenttoll_proxy_preset" name="<?php echo esc_attr( $opt ); ?>[trusted_proxy_preset]">
+								<option value="none" <?php selected( 'none', (string) ( $s['trusted_proxy_preset'] ?? 'none' ) ); ?>><?php esc_html_e( 'None (use REMOTE_ADDR only)', 'agenttoll' ); ?></option>
+								<option value="cloudflare" <?php selected( 'cloudflare', (string) ( $s['trusted_proxy_preset'] ?? 'none' ) ); ?>><?php esc_html_e( 'Cloudflare (auto-sync published IP ranges)', 'agenttoll' ); ?></option>
+								<option value="custom" <?php selected( 'custom', (string) ( $s['trusted_proxy_preset'] ?? 'none' ) ); ?>><?php esc_html_e( 'Custom trusted proxy CIDRs', 'agenttoll' ); ?></option>
+							</select>
+							<p class="description"><?php esc_html_e( 'Only trust CF-Connecting-IP / X-Forwarded-For when REMOTE_ADDR belongs to a configured trusted proxy.', 'agenttoll' ); ?></p>
+							<textarea rows="3" cols="40" class="large-text code" placeholder="10.0.0.0/8"
+								name="<?php echo esc_attr( $opt ); ?>[trusted_proxy_cidrs]"><?php echo esc_textarea( implode( "\n", (array) ( $s['trusted_proxy_cidrs'] ?? array() ) ) ); ?></textarea>
+						</td>
+					</tr>
 				</table>
 				<details style="margin:12px 0">
 					<summary style="cursor:pointer;font-weight:600"><?php esc_html_e( 'Advanced: legacy token profile (not needed for standard x402 clients)', 'agenttoll' ); ?></summary>
@@ -1015,19 +1051,31 @@ final class AgentToll_Admin {
 				<?php else : ?>
 					<?php foreach ( $logs as $row ) : ?>
 						<?php
-						$is_monitored = AgentToll_Logger::STATUS_MONITORED === $row->status;
-						$is_paid      = AgentToll_Logger::STATUS_PAID === $row->status || AgentToll_Logger::STATUS_SETTLED === $row->status;
-						$row_mode     = (string) ( $row->mode ?? '' );
-						if ( '' === $row_mode ) {
-							$row_mode = $is_monitored ? 'monitor' : 'enforce';
+						$is_monitored    = AgentToll_Logger::STATUS_MONITORED === $row->status;
+						$is_unverifiable = AgentToll_Logger::STATUS_UNVERIFIABLE === $row->status;
+						$is_paid         = AgentToll_Logger::STATUS_PAID === $row->status || AgentToll_Logger::STATUS_SETTLED === $row->status;
+						$raw_mode        = (string) ( $row->mode ?? '' );
+						if ( 'monitor' === $raw_mode ) {
+							$mode_label = __( 'Monitor-only', 'agenttoll' );
+						} elseif ( 'enforce' === $raw_mode ) {
+							$mode_label = __( 'Enforce', 'agenttoll' );
+						} else {
+							$mode_label = __( 'Unknown (older version)', 'agenttoll' );
 						}
-						$mode_label   = 'monitor' === $row_mode ? __( 'Monitor-only', 'agenttoll' ) : __( 'Enforce', 'agenttoll' );
-						$status_color = $is_paid ? '#1a7f37' : ( $is_monitored ? '#2271b1' : '#b32d2e' );
-						$status_label = $is_paid
-							? __( '200 Paid', 'agenttoll' )
-							: ( $is_monitored ? __( 'Observed (no 402 sent)', 'agenttoll' ) : __( '402 sent', 'agenttoll' ) );
-						$post_id      = (int) $row->post_id;
-						$when         = wp_date( 'Y-m-d H:i:s', (int) strtotime( $row->created_at . ' UTC' ) );
+						$status_color = $is_paid ? '#1a7f37' : ( ( $is_monitored || $is_unverifiable || '' === $raw_mode ) ? '#2271b1' : '#b32d2e' );
+						if ( $is_paid ) {
+							$status_label = __( '200 Paid', 'agenttoll' );
+						} elseif ( $is_unverifiable ) {
+							$status_label = __( 'Unverifiable (allowed)', 'agenttoll' );
+						} elseif ( '' === $raw_mode ) {
+							$status_label = __( 'Observed (older version)', 'agenttoll' );
+						} elseif ( $is_monitored ) {
+							$status_label = __( 'Observed (no 402 sent)', 'agenttoll' );
+						} else {
+							$status_label = __( '402 sent', 'agenttoll' );
+						}
+						$post_id = (int) $row->post_id;
+						$when    = wp_date( 'Y-m-d H:i:s', (int) strtotime( $row->created_at . ' UTC' ) );
 						?>
 						<tr>
 							<td><?php echo esc_html( $when ); ?></td>
@@ -1107,6 +1155,30 @@ final class AgentToll_Admin {
 					<?php submit_button( __( 'Reconcile pending now', 'agenttoll' ), 'secondary', 'submit', false ); ?>
 				</form>
 			</div>
+
+			<h3><?php esc_html_e( 'Proxy & CDN Diagnostics', 'agenttoll' ); ?></h3>
+			<?php
+			$diag_ip     = AgentToll_Settings::resolve_client_ip();
+			$diag_ranges = AgentToll_Settings::trusted_proxy_ranges();
+			$diag_remote = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) ) : '';
+			$diag_cf_ip  = isset( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) : '';
+			$diag_xff    = isset( $_SERVER['HTTP_X_FORWARDED_FOR'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_X_FORWARDED_FOR'] ) ) : '';
+			$diag_cf_ray = isset( $_SERVER['HTTP_CF_RAY'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['HTTP_CF_RAY'] ) ) : '';
+			$diag_trust  = $diag_ip['trusted_proxy']
+				? __( 'Trusted proxy matched', 'agenttoll' )
+				: ( $diag_ip['proxy_untrusted'] ? __( 'Untrusted proxy headers ignored (fail-open for search bots)', 'agenttoll' ) : __( 'Direct connection (REMOTE_ADDR)', 'agenttoll' ) );
+			?>
+			<table class="widefat striped" style="max-width:760px;margin-top:8px">
+				<tbody>
+					<tr><th style="width:220px"><?php esc_html_e( 'Resolved client IP', 'agenttoll' ); ?></th><td><code><?php echo esc_html( '' !== $diag_ip['ip'] ? $diag_ip['ip'] : '(none)' ); ?></code></td></tr>
+					<tr><th><?php esc_html_e( 'Proxy trust status', 'agenttoll' ); ?></th><td><?php echo esc_html( $diag_trust ); ?></td></tr>
+					<tr><th><?php esc_html_e( 'Trusted proxy ranges loaded', 'agenttoll' ); ?></th><td><?php echo (int) count( $diag_ranges ); ?></td></tr>
+					<tr><th><?php esc_html_e( 'REMOTE_ADDR', 'agenttoll' ); ?></th><td><code><?php echo esc_html( '' !== $diag_remote ? $diag_remote : '(unset)' ); ?></code></td></tr>
+					<tr><th><?php esc_html_e( 'CF-Connecting-IP', 'agenttoll' ); ?></th><td><code><?php echo esc_html( '' !== $diag_cf_ip ? $diag_cf_ip : '(unset)' ); ?></code></td></tr>
+					<tr><th><?php esc_html_e( 'X-Forwarded-For', 'agenttoll' ); ?></th><td><code><?php echo esc_html( '' !== $diag_xff ? $diag_xff : '(unset)' ); ?></code></td></tr>
+					<tr><th><?php esc_html_e( 'CF-RAY', 'agenttoll' ); ?></th><td><code><?php echo esc_html( '' !== $diag_cf_ray ? $diag_cf_ray : '(unset)' ); ?></code></td></tr>
+				</tbody>
+			</table>
 		</div>
 		<?php
 	}

@@ -532,9 +532,10 @@ final class AgentToll_Payment_Verifier {
 			return null;
 		}
 
-		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) ) : 'unknown';
-		$key   = 'agenttoll_rl_' . md5( $ip );
-		$count = (int) get_transient( $key );
+		$resolved = AgentToll_Settings::resolve_client_ip();
+		$ip       = '' !== $resolved['ip'] ? $resolved['ip'] : 'unknown';
+		$key      = 'agenttoll_rl_' . md5( $ip );
+		$count    = (int) get_transient( $key );
 		if ( $count >= $rpm ) {
 			return new WP_Error(
 				'agenttoll_rate_limited',

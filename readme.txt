@@ -60,6 +60,10 @@ Deleting AgentToll from WordPress removes all plugin options (`agenttoll_setting
 
 == Frequently Asked Questions ==
 
+= How do I use AgentToll behind Cloudflare or another CDN? =
+
+Edge rules (Cloudflare AI Crawl Control, WAF, Bot Fight Mode) run before WordPress and take precedence: to charge a crawler in AgentToll, allow it at the edge and bypass page caching for its User-Agent (UNVERIFIED). Enable the **Cloudflare** trusted-proxy preset in **Settings -> AgentToll** so rate limiting and search-bot verification read `CF-Connecting-IP` only when `REMOTE_ADDR` is a published Cloudflare IP; untrusted proxy headers fail open (`unverifiable`) for Googlebot/Bingbot. Cloudflare also offers its own AI Crawl Control and Pay Per Crawl (<https://developers.cloudflare.com/ai-crawl-control/>).
+
 = How do I prevent page caches or CDNs from bypassing AgentToll? =
 
 UNVERIFIED guidance (not live-tested against each vendor): exclude AI crawler User-Agents (`GPTBot`, `ClaudeBot`, `PerplexityBot`, `CCBot`, `Bytespider`, `Amazonbot`, `anthropic-ai`) from full-page caching in LiteSpeed Cache (Do Not Cache User Agents), WP Rocket (Never Cache User Agent(s)), W3 Total Cache (Rejected user agents), or Cloudflare Cache Rules (Bypass cache). Then run `curl -i -A "GPTBot/1.0" https://yoursite.example/your-post/` (expect `402`) and `curl -i -A "Mozilla/5.0" https://yoursite.example/your-post/` (expect `200`).

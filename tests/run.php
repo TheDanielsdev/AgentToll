@@ -1193,17 +1193,31 @@ $p15_logger            = new AgentToll_Logger();
 $p15_logger->log( 'GPTBot/1.0', 1, AgentToll_Logger::STATUS_MONITORED, 'post:1', '0.005', '', 'monitor' );
 $p15_logger->log( 'ClaudeBot/1.0', 1, AgentToll_Logger::STATUS_BLOCKED, 'post:1', '0.005', '', 'enforce' );
 $p15_logger->log( 'PerplexityBot/1.0', 1, AgentToll_Logger::STATUS_SETTLED, 'post:1', '0.005', '0xabc', 'enforce' );
+// Legacy row from older version (no mode recorded).
+$GLOBALS['wpdb']->rows[] = (object) array(
+	'id'         => 999,
+	'created_at' => gmdate( 'Y-m-d H:i:s' ),
+	'user_agent' => 'CCBot/2.0',
+	'post_id'    => 1,
+	'resource'   => 'post:1',
+	'amount'     => '0.005',
+	'tx_hash'    => '',
+	'status'     => AgentToll_Logger::STATUS_MONITORED,
+	'mode'       => '',
+);
 
 $p15_counts = $p15_logger->counts();
-assert_same( 1, $p15_counts['monitored'], 'logger counts 1 monitored row' );
+assert_same( 2, $p15_counts['monitored'], 'logger counts 2 monitored rows (including legacy)' );
 assert_same( 1, $p15_counts['blocked'], 'logger counts 1 blocked row' );
 assert_same( 1, $p15_counts['settled'], 'logger counts 1 settled row' );
 
 ob_start();
 $p14_admin->render_page();
 $p15_html = (string) ob_get_clean();
-assert_true( str_contains( $p15_html, '1 observed (no 402 sent), 1 402 sent, 1 paid (200)' ), 'totals line matches row counts across monitor, blocked, and settled' );
+assert_true( str_contains( $p15_html, '2 observed (no 402 sent), 1 402 sent, 1 paid (200)' ), 'totals line matches row counts across monitor, blocked, and settled' );
 assert_true( str_contains( $p15_html, 'Observed (no 402 sent)' ), 'monitor row labeled Observed (no 402 sent)' );
+assert_true( str_contains( $p15_html, 'Observed (older version)' ), 'legacy row with unknown mode labeled Observed (older version)' );
+assert_true( str_contains( $p15_html, 'Unknown (older version)' ), 'legacy row mode labeled Unknown (older version)' );
 assert_true( str_contains( $p15_html, '402 sent' ), 'enforce blocked row labeled 402 sent' );
 assert_true( str_contains( $p15_html, '200 Paid' ), 'settled row labeled 200 Paid' );
 assert_true( str_contains( $p15_html, 'Monitor-only' ), 'monitor mode shown on row' );
@@ -1272,6 +1286,68 @@ foreach ( array( $accent_title, $yoruba_title, $emoji_title ) as $mb_title ) {
 		assert_true( mb_check_encoding( $trunc, 'UTF-8' ), 'truncated title is valid UTF-8' );
 	}
 }
+
+// ---- 15. Package 16: Trusted proxy IP, search-bot fail-open, Cloudflare notice --
+
+// 15a. Untrusted proxy ignores spoofed CF-Connecting-IP / X-Forwarded-For.
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['trusted_proxy_preset'] = 'none';
+AgentToll_Settings::flush_cache();
+$_SERVER['REMOTE_ADDR']           = '198.51.100.5';
+$_SERVER['HTTP_CF_CONNECTING_IP'] = '203.0.113.99';
+$_SERVER['HTTP_X_FORWARDED_FOR']  = '203.0.113.88';
+$_SERVER['HTTP_CF_RAY']           = 'abc123-DFW';
+$ip_untrusted = AgentToll_Settings::resolve_client_ip();
+assert_same( '198.51.100.5', $ip_untrusted['ip'], 'untrusted source ignores spoofed proxy headers' );
+assert_true( ! $ip_untrusted['trusted_proxy'] && $ip_untrusted['proxy_untrusted'], 'flags proxy_untrusted when proxy headers come from untrusted REMOTE_ADDR' );
+
+// 15b. Trusted Cloudflare proxy resolves CF-Connecting-IP (IPv4 & IPv6 CIDR).
+assert_true( AgentToll_Settings::ip_in_cidr( '104.16.0.1', '104.16.0.0/13' ), 'IPv4 CIDR match works' );
+assert_true( AgentToll_Settings::ip_in_cidr( '2400:cb00:2048::1', '2400:cb00::/32' ), 'IPv6 CIDR match works' );
+assert_true( ! AgentToll_Settings::ip_in_cidr( '198.51.100.5', '104.16.0.0/13' ), 'non-matching IPv4 rejected by CIDR' );
+
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['trusted_proxy_preset'] = 'cloudflare';
+$GLOBALS['_wp_transients']['agenttoll_cloudflare_ips']                       = array( '104.16.0.0/13', '2400:cb00::/32' );
+AgentToll_Settings::flush_cache();
+$_SERVER['REMOTE_ADDR'] = '104.16.0.5';
+$ip_trusted             = AgentToll_Settings::resolve_client_ip();
+assert_same( '203.0.113.99', $ip_trusted['ip'], 'trusted Cloudflare proxy resolves CF-Connecting-IP' );
+assert_true( $ip_trusted['trusted_proxy'] && ! $ip_trusted['proxy_untrusted'], 'trusted proxy clears proxy_untrusted flag' );
+
+// 15c. Fail open for search engines when proxy is untrusted + log unverifiable.
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['trusted_proxy_preset'] = 'none';
+$GLOBALS['_wp_options'][ AgentToll_Settings::OPTION ]['verify_search_bots']   = 1;
+AgentToll_Settings::flush_cache();
+$_SERVER['REMOTE_ADDR'] = '198.51.100.5';
+$GLOBALS['wpdb']->rows  = array();
+$p16_logger             = new AgentToll_Logger();
+$p16_interceptor        = new AgentToll_Interceptor( new AgentToll_Payment_Verifier( $p14_payments ), $p16_logger );
+$should_ref             = new ReflectionMethod( AgentToll_Interceptor::class, 'should_challenge_ua' );
+$should_ref->setAccessible( true );
+$p16_allowed = $should_ref->invoke( $p16_interceptor, 'Googlebot/2.1', AgentToll_Settings::get() );
+assert_true( ! $p16_allowed, 'Googlebot fails open when proxy headers come from untrusted REMOTE_ADDR' );
+
+// Trigger shutdown action logged unverifiable row.
+foreach ( $GLOBALS['_wp_actions']['shutdown'] ?? array() as $cb ) {
+	$cb();
+}
+$unv_rows = array_filter( $GLOBALS['wpdb']->rows, static fn( $r ) => AgentToll_Logger::STATUS_UNVERIFIABLE === $r->status );
+assert_true( count( $unv_rows ) >= 1, 'unverifiable search-bot request logged as unverifiable' );
+
+// 15d. Cloudflare admin notice & Proxy/CDN diagnostics panel shown when CF headers detected.
+ob_start();
+$p14_admin->admin_notices();
+$cf_notice_html = (string) ob_get_clean();
+assert_true( str_contains( $cf_notice_html, 'Cloudflare proxy headers detected.' ), 'Cloudflare admin notice shown when CF headers present' );
+assert_true( str_contains( $cf_notice_html, 'cloudflare-cdn.md' ), 'Cloudflare admin notice links to CDN docs' );
+
+ob_start();
+$p14_admin->render_page();
+$diag_html = (string) ob_get_clean();
+assert_true( str_contains( $diag_html, 'Proxy &amp; CDN Diagnostics' ), 'diagnostics panel heading rendered' );
+assert_true( str_contains( $diag_html, 'Resolved client IP' ), 'diagnostics panel shows resolved client IP' );
+assert_true( str_contains( $diag_html, 'Untrusted proxy headers ignored' ), 'diagnostics panel flags untrusted proxy headers' );
+
+unset( $_SERVER['REMOTE_ADDR'], $_SERVER['HTTP_CF_CONNECTING_IP'], $_SERVER['HTTP_X_FORWARDED_FOR'], $_SERVER['HTTP_CF_RAY'] );
 
 // ---- Summary ----------------------------------------------------------------
 

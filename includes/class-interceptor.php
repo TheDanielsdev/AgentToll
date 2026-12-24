@@ -87,6 +87,8 @@ final class AgentToll_Interceptor {
 			return;
 		}
 
+		$this->record_cloudflare_hint();
+
 		$ua = $this->user_agent();
 		if ( ! $this->should_challenge_ua( $ua, $settings ) ) {
 			return; // Humans and verified search indexers: untouched.
@@ -148,6 +150,8 @@ final class AgentToll_Interceptor {
 		if ( $this->is_system_or_authenticated_request() ) {
 			return $result;
 		}
+
+		$this->record_cloudflare_hint();
 
 		$ua = $this->user_agent();
 		if ( ! $this->should_challenge_ua( $ua, $settings ) ) {
@@ -239,10 +243,32 @@ final class AgentToll_Interceptor {
 		if ( $this->is_ai_crawler( $ua, $settings ) ) {
 			return true;
 		}
-		if ( ! empty( $settings['verify_search_bots'] ) && $this->is_spoofed_search_bot( $ua ) ) {
-			return true;
+		if ( ! empty( $settings['verify_search_bots'] ) ) {
+			$bot_check = $this->check_search_bot( $ua );
+			if ( 'unverifiable' === $bot_check ) {
+				$mode = AgentToll_Settings::is_enforcing() ? 'enforce' : 'monitor';
+				$this->defer_log( $ua, 0, AgentToll_Logger::STATUS_UNVERIFIABLE, '', '', '', $mode );
+				return false;
+			}
+			if ( 'spoofed' === $bot_check ) {
+				return true;
+			}
 		}
 		return false;
+	}
+
+	/**
+	 * Record a lightweight hint when Cloudflare proxy headers are seen.
+	 */
+	private function record_cloudflare_hint(): void {
+		if ( empty( $_SERVER['HTTP_CF_RAY'] ) && empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) ) {
+			return;
+		}
+		$last = (int) get_option( 'agenttoll_cloudflare_detected', 0 );
+		if ( $last > 0 && ( time() - $last ) < 3600 ) {
+			return;
+		}
+		update_option( 'agenttoll_cloudflare_detected', time(), false );
 	}
 
 	/**
@@ -288,8 +314,9 @@ final class AgentToll_Interceptor {
 	 * Forward-confirmed reverse DNS check for claimed Googlebot / Bingbot UAs.
 	 *
 	 * @param string $ua Ua.
+	 * @return string 'not_search_bot'|'verified'|'spoofed'|'unverifiable'
 	 */
-	private function is_spoofed_search_bot( string $ua ): bool {
+	private function check_search_bot( string $ua ): string {
 		$bot_domains = array(
 			'googlebot' => array( '.googlebot.com', '.google.com' ),
 			'bingbot'   => array( '.search.msn.com' ),
@@ -303,23 +330,24 @@ final class AgentToll_Interceptor {
 			}
 		}
 		if ( null === $matched_suffixes ) {
-			return false;
+			return 'not_search_bot';
 		}
 
-		$ip = isset( $_SERVER['REMOTE_ADDR'] ) ? trim( sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) ) ) : '';
-		if ( '' === $ip || false === filter_var( $ip, FILTER_VALIDATE_IP ) ) {
-			return true;
+		$resolved_ip = AgentToll_Settings::resolve_client_ip();
+		if ( $resolved_ip['proxy_untrusted'] || '' === $resolved_ip['ip'] ) {
+			return 'unverifiable';
 		}
+		$ip = $resolved_ip['ip'];
 
 		$override = apply_filters( 'agenttoll_verify_bot_ip', null, $ip, $ua, $matched_suffixes );
 		if ( null !== $override ) {
-			return ! (bool) $override;
+			return (bool) $override ? 'verified' : 'spoofed';
 		}
 
 		$cache_key = 'agenttoll_rdns_' . md5( $ip . '|' . implode( ',', $matched_suffixes ) );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
-			return 'ok' !== $cached;
+			return 'ok' === $cached ? 'verified' : 'spoofed';
 		}
 
 		$host = @gethostbyaddr( $ip ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
@@ -338,7 +366,7 @@ final class AgentToll_Interceptor {
 		}
 
 		set_transient( $cache_key, $ok ? 'ok' : 'fail', 3600 );
-		return ! $ok;
+		return $ok ? 'verified' : 'spoofed';
 	}
 
 	/**
