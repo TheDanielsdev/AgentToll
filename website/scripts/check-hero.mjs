@@ -45,8 +45,11 @@ for (const [width, height] of VIEWPORTS) {
       return r.width > 0 && r.height > 0 && getComputedStyle(el).display !== 'none';
     };
 
-    const textSelector = isDesktop ? '[data-textzone="desktop"]' : '[data-textzone="mobile"]';
-    const textEl = document.querySelector(textSelector);
+    const textEl = document.querySelector(
+      isDesktop
+        ? '[data-textzone="desktop"], [data-textzone="hero"]'
+        : '[data-textzone="mobile"], [data-textzone="hero"]'
+    );
     const textRect = textEl ? textEl.getBoundingClientRect() : null;
 
     const avoidEls = Array.from(document.querySelectorAll('[data-avoid]')).filter(visible);
@@ -61,10 +64,13 @@ for (const [width, height] of VIEWPORTS) {
       rect: el.getBoundingClientRect(),
     }));
 
-    const svgEl = document.querySelector(isDesktop ? '.lg\\:block svg' : '.lg\\:hidden svg');
+    const svgEl =
+      document.querySelector('[data-hero-diagram] svg') ||
+      document.querySelector(isDesktop ? '.lg\\:block svg' : '.lg\\:hidden svg');
     const svgRect = svgEl ? svgEl.getBoundingClientRect() : null;
 
     return {
+      h1Count: document.querySelectorAll('h1').length,
       textRect: textRect ? textRect.toJSON() : null,
       avoids: avoids.map((a) => ({ name: a.name, rect: a.rect.toJSON() })),
       labels: labels.map((l) => ({ text: l.text, rect: l.rect.toJSON() })),
@@ -79,6 +85,7 @@ for (const [width, height] of VIEWPORTS) {
 
   const issues = [];
   if (errors.length) issues.push(`console/page errors: ${errors.join('; ')}`);
+  if (report.h1Count !== 1) issues.push(`expected 1 <h1>, found ${report.h1Count}`);
   if (report.scrollWidth > report.clientWidth) {
     issues.push(`horizontal overflow (${report.scrollWidth} > ${report.clientWidth})`);
   }
